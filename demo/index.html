@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle de toners (demonstração)</title>
+<meta name="claude:search" content="Sistema simples de controle de estoque de toners de impressora. A pessoa cadastra modelos de toner e impressoras por setor, lança notas de entrada e dá baixa nos toners usados escolhendo a impressora, com o toner já preenchido. Mostra o estoque atual por modelo e o histórico de entradas e saídas, em abas grandes e fáceis de usar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#14161a,#eef1f5);--mut:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e6ec,#262c36);--card:light-dark(#f5f7fa,#161b23);--blue:#0a5cff;--red:#e6261f;--green:#00a05a;--amber:#ffb400;--blueSoft:light-dark(#e8f0ff,#13254a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header .wrap{display:flex;align-items:center;gap:14px;padding-top:18px;padding-bottom:0;flex-wrap:wrap}
+h1{font-weight:800;font-size:clamp(26px,5vw,38px);line-height:1.05;margin:0;flex:1}
+#sync{font-size:13px;opacity:.85}
+nav{display:flex;flex-wrap:wrap;gap:4px;width:100%;margin-top:14px}
+nav button{flex:1 1 auto;background:transparent;color:#fff;border:0;padding:12px 16px;font:600 16px Figtree,sans-serif;border-radius:10px 10px 0 0;cursor:pointer;min-height:48px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:not([aria-selected=true]):hover{background:#ffffff22}
+@media(max-width:600px){nav button{border-radius:10px;padding:10px 12px;font-size:15px;flex:1 1 30%}nav{padding-bottom:10px}}
+.start{background:var(--blueSoft);border-radius:14px;padding:16px;margin-bottom:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.start[hidden]{display:none}.start p{margin:0;flex:1 1 240px}
+main{padding:24px 0 60px}
+section[hidden],[hidden]{display:none!important}
+h2{font-size:clamp(22px,4vw,30px);font-weight:800;margin:0 0 4px;line-height:1.1}
+h3{font-size:18px;margin:28px 0 10px}
+p.sub{color:var(--mut);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+label{display:block;font-weight:600;font-size:15px}
+label small{font-weight:400;color:var(--mut)}
+input,select,textarea{display:block;width:100%;margin-top:6px;font:16px Figtree,sans-serif;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:48px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--amber);outline-offset:1px}
+.big{font-size:18px;min-height:52px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 20px;font:800 17px Figtree,sans-serif;cursor:pointer;min-height:50px;color:#fff;background:var(--blue)}
+.btn.red{background:var(--red)}.btn.green{background:var(--green)}
+.btn.ghost{background:var(--card);color:var(--ink);font-weight:600;font-size:15px;min-height:44px;padding:8px 14px}
+.btn.full{width:100%;margin-top:18px}
+.panel{background:var(--card);border-radius:16px;padding:20px}
+.hint{margin-top:10px;font-size:15px;color:var(--mut)}
+.hint b{color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:14px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;max-width:calc(100% - 24px);z-index:9;box-shadow:0 6px 24px #0004}
+.toast[hidden]{display:none}
+.toast button{background:none;border:0;color:var(--amber);font:800 16px Figtree,sans-serif;cursor:pointer;min-height:44px}
+.stock{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
+.st{border-radius:14px;padding:16px;background:var(--card);border-left:8px solid var(--green)}
+.st.low{border-left-color:var(--amber)}.st.zero{border-left-color:var(--red)}
+.st .n{font-size:44px;font-weight:800;line-height:1}
+.st .m{font-weight:600;margin-top:6px}
+.st .s{font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:800;color:#fff}
+.tag.e{background:var(--green)}.tag.s{background:var(--red)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 160px}
+.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.list{list-style:none;padding:0;margin:0}
+.list .t{flex:1 1 200px}
+.list .t small{display:block;color:var(--mut)}
+.x{background:none;border:0;color:var(--red);font:600 14px Figtree,sans-serif;cursor:pointer;min-height:44px;padding:0 8px}
+.ed{background:none;border:0;color:var(--blue);font:600 14px Figtree,sans-serif;cursor:pointer;min-height:44px;padding:0 8px}
+.empty{padding:20px;border:2px dashed var(--line);border-radius:14px;color:var(--mut);text-align:center}
+.banner{background:var(--amber);color:#14161a;padding:10px 16px;font-size:14px}
+.banner[hidden]{display:none}
+.scroll{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:8px 0 8px}
+.kpi{background:var(--card);border-radius:14px;padding:16px}
+.kpi .n{font-size:34px;font-weight:800;line-height:1.05}
+.kpi .l{font-size:14px;color:var(--mut)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.bar .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{background:var(--card);border-radius:6px;height:22px;overflow:hidden}
+.bar .f{height:100%;background:var(--blue);border-radius:6px}
+.bar .f.r{background:var(--red)}.bar .f.a{background:var(--amber)}.bar .f.g{background:var(--green)}
+.bar .v{font-weight:800;min-width:3.5em;text-align:end}
+.cols{display:flex;align-items:end;gap:6px;height:180px;padding-top:10px}
+.cols div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;font-size:12px;color:var(--mut)}
+.cols i{display:block;width:100%;max-width:44px;background:var(--red);border-radius:6px 6px 0 0;min-height:2px}
+.cols b{color:var(--ink);font-size:13px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}}
+body.p-saida .so-notas,body:not(.p-admin) .so-admin{display:none!important}
+body.sem-acesso nav,body.sem-acesso main section:not(#v-acesso){display:none!important}
+body:not(.sem-acesso) #v-acesso{display:none!important}
+#quem{font-size:13px;opacity:.85;width:100%}
+
+@media(max-width:600px){
+body{font-size:15px}
+header .wrap{padding-top:10px;gap:4px 10px}
+h1{font-size:21px}
+h1 small{font-size:11px!important}
+#sync,#quem{font-size:12px}
+nav{gap:4px;margin-top:8px;padding-bottom:8px}
+nav button{flex:1 1 30%;padding:6px 4px;font-size:13.5px;min-height:36px;border-radius:8px;background:#ffffff1f}
+main{padding:14px 0 40px}
+h2{font-size:20px}
+h3{font-size:16px;margin:18px 0 8px}
+p.sub{font-size:14px;margin-bottom:12px}
+label{font-size:13.5px}
+input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-width:1.5px}
+.big{font-size:16px;min-height:46px}
+.grid{gap:10px}
+.g2{grid-template-columns:1fr 1fr}.g2 .span{grid-column:1/-1}
+.g2e{grid-template-columns:minmax(0,1fr) 6.5em}
+.panel{padding:14px;border-radius:12px}
+.btn{font-size:16px;min-height:46px;padding:10px 16px;border-radius:10px}
+.btn.full{margin-top:14px}
+.btn.ghost{font-size:14px;min-height:40px}
+.hint{font-size:14px;margin-top:8px}
+.stock{grid-template-columns:1fr 1fr;gap:8px}
+.st{padding:10px 12px;border-left-width:6px}.st .n{font-size:30px}.st .m{font-size:14px}.st .s{font-size:12px}
+.kpis{grid-template-columns:1fr 1fr;gap:8px}
+.kpi{padding:10px 12px}.kpi .n{font-size:24px}.kpi .l{font-size:12.5px}
+.cols{height:140px;gap:3px}.cols div{font-size:10.5px}
+.bar{font-size:13px;gap:6px}
+.list li{padding:8px 0}
+.banner{padding:8px 12px;font-size:13px}
+.start{padding:12px}
+.row{gap:8px}.row>*{flex:1 1 130px}
+.hist thead{display:none}.hist,.hist tbody{display:block}.hist tr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:9px 0;border-bottom:1px solid var(--line)}.hist td{border:0;padding:0}.hist td:nth-child(4)::before{content:'Qtd '}.hist td:nth-child(5),.hist td:nth-child(6){order:6;flex-basis:100%;color:var(--mut);font-size:13px}.hist td:nth-child(6):empty{display:none}.hist td:nth-child(7){margin-left:auto;order:5}.hist td:nth-child(7) .x{min-height:32px}
+.cmp{font-size:13px}.cmp th,.cmp td{padding:7px 4px}.hm{display:none}
+.toast{bottom:12px;padding:10px 14px;font-size:14px}
+}
+
+/* temas */
+.tema{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.tema select{width:auto;margin:0;min-height:34px;padding:4px 8px;font-size:13px;border-radius:8px;border-width:1px}
+@media(max-width:600px){.tema span{display:none}.tema select{min-height:30px;padding:2px 6px;font-size:12px}h1{white-space:nowrap}}
+/* A: app */
+.t-a{--bg:#f2f4f7}
+.t-a header{background:#fff;color:#14161a;border-bottom:1px solid #e3e6ec}
+.t-a h1{color:#0a5cff}.t-a #quem,.t-a #sync{color:#5b6270}
+.t-a nav button{color:#3b4250}
+.t-a nav button[aria-selected=true]{background:#f2f4f7;color:#0a5cff}
+.t-a .panel,.t-a .st,.t-a .kpi{background:#fff;box-shadow:0 1px 3px #0000000f}
+.t-a input,.t-a select{background:#fff}
+@media(max-width:600px){
+.t-a header .wrap{padding:10px 16px}
+.t-a h1{font-size:19px}
+.t-a nav{position:fixed;left:0;right:0;bottom:0;z-index:8;background:#fff;border-top:1px solid #e3e6ec;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:0;flex-wrap:nowrap;box-shadow:0 -4px 16px #0000000f}
+.t-a nav button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:3px;background:none!important;color:#5b6270!important;font-size:10.5px;padding:4px 0;min-height:48px;border-radius:0}
+.t-a nav button::before{content:"";width:22px;height:22px;background:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.t-a nav button[aria-selected=true]{color:#0a5cff!important;font-weight:800}
+.t-a main{padding-bottom:90px}
+.t-a .toast{bottom:84px}
+}
+.t-a nav button[data-v=baixa]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%205v14M5%2012l7%207%207-7%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%205v14M5%2012l7%207%207-7%27/%3E%3C/svg%3E")}.t-a nav button[data-v=entrada]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%2019V5M5%2012l7-7%207%207%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M12%2019V5M5%2012l7-7%207%207%27/%3E%3C/svg%3E")}.t-a nav button[data-v=estoque]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%277%27%20width%3D%2718%27%20height%3D%2713%27%20rx%3D%272%27/%3E%3Cpath%20d%3D%27M3%2011h18M9%207V4h6v3%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%277%27%20width%3D%2718%27%20height%3D%2713%27%20rx%3D%272%27/%3E%3Cpath%20d%3D%27M3%2011h18M9%207V4h6v3%27/%3E%3C/svg%3E")}.t-a nav button[data-v=relatorios]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020V10M10%2020V4M16%2020v-7M22%2020H2%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020V10M10%2020V4M16%2020v-7M22%2020H2%27/%3E%3C/svg%3E")}.t-a nav button[data-v=historico]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M12%207v5l3%202%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M12%207v5l3%202%27/%3E%3C/svg%3E")}.t-a nav button[data-v=cadastros]::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%206h16M4%2012h16M4%2018h16%27/%3E%3Ccircle%20cx%3D%279%27%20cy%3D%276%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%2715%27%20cy%3D%2712%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%278%27%20cy%3D%2718%27%20r%3D%272%27/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%206h16M4%2012h16M4%2018h16%27/%3E%3Ccircle%20cx%3D%279%27%20cy%3D%276%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%2715%27%20cy%3D%2712%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%278%27%20cy%3D%2718%27%20r%3D%272%27/%3E%3C/svg%3E")}
+/* B: claro */
+.t-b{--bg:#f5f6f8;--card:#fff}
+.t-b header{background:#f5f6f8;color:#14161a}
+.t-b #quem,.t-b #sync{color:#5b6270}
+.t-b nav{background:#e7eaf0;border-radius:12px;padding:4px;gap:4px;margin:12px 0 4px}
+.t-b nav button{background:none!important;color:#3b4250!important;border-radius:9px;min-height:38px}
+.t-b nav button[aria-selected=true]{background:#fff!important;color:#0a5cff!important;box-shadow:0 1px 4px #00000022;font-weight:800}
+.t-b .panel{background:#fff;border:1px solid #e3e6ec}
+.t-b .btn{border-radius:99px}
+.t-b .btn.red{box-shadow:0 6px 16px #e6261f44}
+.t-b .st,.t-b .kpi{background:#fff;border:1px solid #e3e6ec}
+.t-b input,.t-b select{background:#f8f9fb}
+@media(max-width:600px){.t-b nav button{font-size:13px;min-height:34px}.t-b h2{font-size:22px}}
+/* C: escuro */
+.t-c{color-scheme:dark;--bg:#0f1218;--ink:#eef1f5;--mut:#9aa3b2;--line:#262c36;--card:#171b23;--blueSoft:#2a2310}
+.t-c header{background:#0f1218;color:#eef1f5;border-bottom:1px solid #262c36}
+.t-c h1{color:#ffb400}
+.t-c nav button{background:#1c212b;color:#cfd5df;border-radius:10px}
+.t-c nav{padding-bottom:10px}
+.t-c nav button[aria-selected=true]{background:#ffb400;color:#14161a;font-weight:800}
+.t-c .btn{background:#ffb400;color:#14161a}
+.t-c .btn.red{background:#ff4d43;color:#fff}.t-c .btn.green{background:#00a05a;color:#fff}.t-c .btn.ghost{background:#1c212b;color:#eef1f5}
+.t-c .bar .f{background:#ffb400}.t-c .bar .f.r{background:#ff4d43}.t-c .bar .f.g{background:#00a05a}
+.t-c .ed{color:#ffb400}
+.t-c input,.t-c select{background:#0f1218;color:#eef1f5}
+.t-c .toast{background:#eef1f5;color:#0f1218}
+
+@media(prefers-reduced-motion:no-preference){.btn{transition:transform .1s}.btn:active{transform:scale(.98)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Controle de toners <small style="font-size:.5em;font-weight:600;background:var(--amber);color:#14161a;padding:2px 10px;border-radius:99px;vertical-align:middle">demonstração</small></h1><span id="sync">Carregando…</span><label class="tema"><span>Tema</span><select id="tema" aria-label="Tema"><option value="">Azul</option><option value="a">App</option><option value="b">Claro</option><option value="c">Escuro</option></select></label><span id="quem"></span>
+<nav role="tablist">
+<button role="tab" data-v="baixa" aria-selected="true">Dar baixa</button>
+<button role="tab" data-v="entrada" class="so-notas">Entrada (nota)</button>
+<button role="tab" data-v="estoque">Estoque</button>
+<button role="tab" data-v="relatorios">Relatórios</button>
+<button role="tab" data-v="historico">Histórico</button>
+<button role="tab" data-v="cadastros" class="so-notas">Cadastros</button>
+</nav></div></header>
+<div class="banner" id="demoBar" style="display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px">Demonstração com dados fictícios. Nada aqui afeta o sistema real.</span><label style="display:flex;gap:8px;align-items:center;font-size:13px">Ver como<select id="demoPapel" style="margin:0;min-height:36px;padding:4px 8px;width:auto"><option value="admin">Administrador</option><option value="notas">Administrativo</option><option value="saida">Técnico</option></select></label></div>
+<div class="banner" id="local" hidden>Modo local: os dados estão sendo salvos só neste navegador.</div>
+<main class="wrap">
+<section id="v-acesso">
+<h2>Acesso ao controle de toners</h2>
+<div class="panel" style="max-width:560px">
+<div id="aPedir">
+<p style="margin-top:0">Você ainda não tem acesso. Digite seu nome e peça a liberação ao administrador.</p>
+<form id="fAcesso"><label>Seu nome<input id="aNome" placeholder="Ex.: Maria da Expedição" required></label>
+<button class="btn full" type="submit">Pedir acesso</button></form>
+</div>
+<p id="aAguarda" hidden style="margin:0"><b>Pedido enviado.</b> Assim que o administrador liberar, esta tela muda sozinha.</p>
+<p id="aSemConta" hidden style="margin:0">Entre na sua conta para usar o controle de toners.</p>
+</div>
+</section>
+
+<section id="v-baixa">
+<h2>Dar baixa em toner</h2>
+<p class="sub">Escolha o setor e a impressora: o toner vem preenchido. Ou escolha o toner primeiro para ver só os setores que usam ele.</p>
+<div class="start" id="startB" hidden><p><b>Primeiro passo:</b> cadastre os setores, os modelos de toner e as impressoras.</p><button type="button" class="btn" data-go="cadastros">Ir para Cadastros</button></div>
+<form id="fBaixa" class="panel">
+<div class="grid">
+<label>Setor<select id="bSet" class="big" required></select></label>
+<label>Impressora<select id="bImp" class="big" required></select></label>
+<label>Toner<select id="bMod" class="big" required></select></label>
+</div>
+<div class="grid g2" style="margin-top:14px">
+<label>Quantidade<input id="bQtd" type="number" min="1" value="1" inputmode="numeric" required></label>
+<label>Data<input id="bData" type="date" required></label>
+<label class="span">Observação <small>(opcional)</small><input id="bObs" placeholder="Ex.: trocado por João"></label>
+</div>
+<div class="hint" id="bHint"></div>
+<button class="btn red full" type="submit">Dar baixa</button>
+</form>
+</section>
+
+<section id="v-entrada" hidden>
+<h2>Entrada de toner (nota)</h2>
+<p class="sub">Lance os toners que chegaram com a nota fiscal.</p>
+<form id="fEnt" class="panel">
+<div class="grid g2e">
+<label>Toner<select id="eMod" class="big" required></select></label>
+<label>Quantidade<input id="eQtd" type="number" min="1" value="1" inputmode="numeric" class="big" required></label>
+</div>
+<div class="grid g2" style="margin-top:14px">
+<label>Número da nota<input id="eNota" placeholder="Ex.: 12345" required></label>
+<label>Data<input id="eData" type="date" required></label>
+<label class="span">Fornecedor <small>(opcional)</small><input id="eForn"></label>
+</div>
+<div class="hint" id="eHint"></div>
+<button class="btn green full" type="submit">Lançar entrada</button>
+</form>
+</section>
+
+<section id="v-estoque" hidden>
+<h2>Estoque atual</h2>
+<p class="sub">Verde está ok, amarelo está no mínimo ou abaixo, vermelho está zerado.</p>
+<div id="stock" class="stock"></div>
+</section>
+
+<section id="v-relatorios" hidden>
+<h2 id="rTitulo">Relatórios</h2>
+<p class="sub">Consumo de toner por setor, quanto tempo cada um dura e o que mais é trocado.</p>
+<div class="row" style="max-width:640px">
+<label>Período<select id="rPer"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="0">Todo o período</option></select></label>
+<label>Setor<select id="rSetor"></select></label>
+</div>
+<div id="rel" style="margin-top:16px"></div>
+</section>
+
+<section id="v-historico" hidden>
+<h2>Histórico</h2>
+<p class="sub">Todas as entradas e saídas, da mais recente para a mais antiga.</p>
+<div class="row">
+<label>Nº da baixa<input id="hOS" inputmode="numeric" placeholder="Ex.: 12"></label>
+<label>Tipo<select id="hTipo"><option value="">Todos</option><option value="e">Entradas</option><option value="s">Saídas</option></select></label>
+<label>Setor<select id="hSetor"></select></label>
+<label>Toner<select id="hMod"></select></label>
+<label>Mês<input id="hMes" type="month"></label>
+</div>
+<div id="hResumo" class="hint"></div>
+<div id="hist" style="margin-top:12px"></div>
+</section>
+
+<section id="v-cadastros" hidden>
+<h2>Cadastros</h2>
+<p class="sub so-admin">Siga a ordem: setores, modelos de toner e por último as impressoras.</p>
+<div class="grid" style="align-items:start">
+<div class="panel so-admin">
+<h3 style="margin-top:0">1. Setores</h3>
+<form id="fSet">
+<label>Nome do setor<input id="sNome" placeholder="Ex.: Financeiro" required></label>
+<button class="btn full" type="submit" id="sBtn">Adicionar setor</button>
+<button class="btn ghost full" type="button" id="sCancel" hidden>Cancelar edição</button>
+</form>
+<ul class="list" id="sList" style="margin-top:14px"></ul>
+</div>
+<div class="panel so-admin">
+<h3 style="margin-top:0">2. Modelos de toner</h3>
+<form id="fMod">
+<label>Nome do modelo<input id="mNome" placeholder="Ex.: HP 105A preto" required></label>
+<label style="margin-top:10px">Estoque mínimo <small>(avisa quando chegar nele)</small><input id="mMin" type="number" min="0" value="3" inputmode="numeric"></label>
+<button class="btn full" type="submit" id="mBtn">Adicionar modelo</button>
+<button class="btn ghost full" type="button" id="mCancel" hidden>Cancelar edição</button>
+</form>
+<ul class="list" id="mList" style="margin-top:14px"></ul>
+</div>
+<div class="panel">
+<h3 style="margin-top:0"><span class="so-admin">3. </span>Impressoras</h3>
+<form id="fImp">
+<label>Setor<select id="iSetor" required></select></label>
+<label style="margin-top:10px">Impressora <small>(nome ou modelo)</small><input id="iNome" placeholder="Ex.: HP M107 sala 2" required></label>
+<label style="margin-top:10px">Toner que ela usa<select id="iMod" required></select></label>
+<button class="btn full" type="submit" id="iBtn">Adicionar impressora</button>
+<button class="btn ghost full" type="button" id="iCancel" hidden>Cancelar edição</button>
+</form>
+<ul class="list" id="iList" style="margin-top:14px"></ul>
+</div>
+</div>
+<div class="panel so-admin" style="margin-top:20px" id="usuariosP">
+<h3 style="margin-top:0">Usuários</h3>
+<p class="hint" style="margin-top:0"><b>Administrativo</b>: lança notas de entrada, dá baixa, vê a movimentação e atualiza as impressoras. <b>Técnico</b>: só dá baixa e consulta. O <b>Administrador</b> (você) faz tudo: setores, toners, usuários, configurações e apagar registros.</p>
+<div id="uPend"></div>
+<ul class="list" id="uList"></ul>
+</div>
+<div class="panel so-admin" style="margin-top:20px" id="config">
+<h3 style="margin-top:0">Configurações: estoque mínimo</h3>
+<p class="hint" style="margin-top:0">Quando o saldo chegar no mínimo, o toner fica amarelo no Estoque.</p>
+<form id="fCfg" class="row" style="max-width:640px">
+<label>Mínimo padrão <small>(para todos os toners)</small><input id="cMin" type="number" min="0" inputmode="numeric" required></label>
+<button class="btn" type="submit" style="flex:0 1 auto">Aplicar a todos</button>
+</form>
+<h3>Mínimo por toner</h3>
+<div id="cList" class="grid"></div>
+</div>
+</section>
+</main>
+<div class="toast" id="toast" hidden><span id="tMsg"></span><button id="tUndo" hidden>Desfazer</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fData=s=>{const[a,m,d]=String(s||'').split('-');return d?d+'/'+m+'/'+a:''};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const COLS=['config','setores','modelos','impressoras','movs','usuarios','pedidos'];
+const S={usuarios:{},pedidos:{},config:{},setores:{},modelos:{},impressoras:{},movs:{}};
+let filtro=false,usrOk=false,db=null,user=null,myId=null,dono=false,PAPEL=null,local=false,editMod=null,editImp=null,editSet=null;
+
+// armazenamento
+const LK='toners-demo';
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)for(const c of COLS)S[c]=j[c]||{}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}}
+async function put(col,id,obj){
+  S[col][id]=obj;render();
+  if(local){saveLocal();return}
+  try{await db.doc(col+'/'+id).set(obj)}catch(e){erro(e)}
+}
+async function del(col,id){
+  delete S[col][id];render();
+  if(local){saveLocal();return}
+  try{await db.doc(col+'/'+id).delete()}catch(e){erro(e)}
+}
+function erro(e){
+  const c=e&&e.code;
+  toast(c==='quota_exceeded'?'Limite de registros atingido. Apague registros antigos.':c==='invalid_argument'?'Você não tem permissão para alterar os dados.':'Não foi possível salvar. Tente de novo.');
+}
+
+// toast
+let tt;
+function toast(msg,undo){
+  $('tMsg').textContent=msg;$('tUndo').hidden=!undo;$('tUndo').onclick=()=>{undo();$('toast').hidden=true};
+  $('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,undo?8000:4000);
+}
+
+// cálculos
+const DEMO=true;
+const PAPEIS={notas:'Administrativo',saida:'Técnico'};
+function papel(){if(DEMO)return $('demoPapel').value;if(local||dono)return 'admin';const u=myId&&S.usuarios[myId];return u&&PAPEIS[u.papel]?u.papel:null}
+const quem=id=>id&&S.usuarios[id]?.nome||'';
+const minPad=()=>{const v=S.config.geral?.minPadrao;return v==null?3:+v||0};
+const sets=()=>Object.entries(S.setores).map(([id,v])=>({id,...v})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+const mods=()=>Object.entries(S.modelos).map(([id,v])=>({id,...v})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
+const imps=()=>Object.entries(S.impressoras).map(([id,v])=>({id,...v})).sort((a,b)=>(a.setor+a.nome).localeCompare(b.setor+b.nome,'pt'));
+const movs=()=>Object.entries(S.movs).map(([id,v])=>({id,...v})).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado||0)-(a.criado||0));
+function saldo(mid){let n=0;for(const m of Object.values(S.movs))if(m.modelo===mid)n+=(m.tipo==='e'?1:-1)*(+m.qtd||0);return n}
+const nomeMod=id=>S.modelos[id]?.nome||'(modelo apagado)';
+
+function opts(sel,list,ph,val){
+  const v=val!==undefined?val:sel.value;
+  sel.innerHTML=(ph!==null?`<option value="">${esc(ph)}</option>`:'')+list.map(o=>`<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('');
+  if([...sel.options].some(o=>o.value===v))sel.value=v;
+}
+
+function render(){
+  const pp=papel(),cl=document.body.classList;
+  const mudou=pp!==PAPEL;PAPEL=pp;
+  cl.toggle('p-admin',pp==='admin');cl.toggle('p-saida',pp==='saida');cl.toggle('sem-acesso',!pp&&!!db&&usrOk);
+  $('quem').textContent=pp==='admin'?'Administrador':pp?((DEMO?'':quem(myId)+' · ')+PAPEIS[pp]):'';
+  if(mudou&&pp&&!allowed(location.hash.slice(1)))show('baixa');
+  if(!pp&&db){$('aSemConta').hidden=!!myId;$('aPedir').hidden=!myId||!!S.pedidos[myId];$('aAguarda').hidden=!myId||!S.pedidos[myId]}
+  const M=mods(),I=imps(),MV=movs(),ST=sets();
+  renderUsuarios();
+  $('startB').hidden=!!(I.length&&M.length);
+  const mo=M.map(m=>({v:m.id,t:m.nome+'  ·  '+saldo(m.id)+' em estoque'}));
+  // baixa
+  if(document.activeElement!==$('bMod'))opts($('bMod'),mo,M.length?'Escolha o toner':'Cadastre um modelo primeiro');
+  listasBaixa();
+  if(document.activeElement!==$('eMod'))opts($('eMod'),mo,M.length?'Escolha o toner':'Cadastre um modelo primeiro');
+  if(document.activeElement!==$('iMod'))opts($('iMod'),M.map(m=>({v:m.id,t:m.nome})),'Escolha o toner');
+  hintBaixa();hintEnt();
+  // estoque
+  $('stock').innerHTML=M.length?M.map(m=>{const n=saldo(m.id),min=+m.min||0,cl=n<=0?'zero':n<=min?'low':'';
+    const usa=I.filter(i=>i.modelo===m.id).map(i=>i.setor);
+    return `<div class="st ${cl}"><div class="n">${n}</div><div class="m">${esc(m.nome)}</div><div class="s">Mínimo ${min}${usa.length?' · Usado em: '+esc([...new Set(usa)].join(', ')):''}</div></div>`}).join('')
+    :'<div class="empty">Nenhum modelo cadastrado ainda. Vá em Cadastros.</div>';
+  // histórico
+  const setores=[...new Set([...ST.map(x=>x.nome),...I.map(i=>i.setor),...MV.filter(m=>m.setor).map(m=>m.setor)])].sort((a,b)=>a.localeCompare(b,'pt'));
+  opts($('hSetor'),setores.map(s=>({v:s,t:s})),'Todos');
+  opts($('hMod'),M.map(m=>({v:m.id,t:m.nome})),'Todos');
+  if(document.activeElement!==$('iSetor')){const ns=ST.map(x=>x.nome);const cur=$('iSetor').value;if(cur&&!ns.includes(cur))ns.push(cur);opts($('iSetor'),ns.map(n=>({v:n,t:n})),ST.length?'Escolha o setor':'Cadastre um setor primeiro')}
+  if(document.activeElement!==$('cMin'))$('cMin').value=minPad();
+  if(!editMod&&document.activeElement!==$('mMin')&&!$('mNome').value)$('mMin').value=minPad();
+  if(!$('cList').contains(document.activeElement))$('cList').innerHTML=M.map(m=>`<label>${esc(m.nome)}<input type="number" min="0" inputmode="numeric" data-cm="${esc(m.id)}" value="${+m.min||0}"></label>`).join('')||'<div class="empty">Nenhum modelo cadastrado.</div>';
+  $('sList').innerHTML=ST.map(x=>{const n=I.filter(i=>i.setor===x.nome).length;return `<li><span class="t">${esc(x.nome)}<small>${n} impressora${n===1?'':'s'}</small></span><span><button class="ed" data-es="${esc(x.id)}">Editar</button><button class="x" data-ds="${esc(x.id)}">Apagar</button></span></li>`}).join('')||'<li class="empty">Nenhum setor ainda.</li>';
+  const ft=$('hTipo').value,fs=$('hSetor').value,fm=$('hMod').value,fmes=$('hMes').value;
+  const fos=parseInt($('hOS').value.replace(/\D/g,''))||0;
+  const H=MV.filter(m=>(!fos||+m.os===fos)&&(!ft||m.tipo===ft)&&(!fs||m.setor===fs)&&(!fm||m.modelo===fm)&&(!fmes||(m.data||'').startsWith(fmes)));
+  let te=0,ts=0;for(const m of H)m.tipo==='e'?te+=+m.qtd:ts+=+m.qtd;
+  $('hResumo').innerHTML=H.length?`<b>${H.length}</b> registros · <b>${te}</b> entraram · <b>${ts}</b> saíram`:'';
+  $('hist').innerHTML=H.length?`<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Tipo / nº</th><th>Toner</th><th>Qtd</th><th>Setor / nota</th><th>Obs.</th><th></th></tr></thead><tbody>${H.slice(0,500).map(m=>`<tr><td>${fData(m.data)}</td><td><span class="tag ${m.tipo==='e'?'e':'s'}">${m.tipo==='e'?'Entrada':'Saída'}</span>${m.os?` <b>${fOS(+m.os)}</b>`:''}</td><td>${esc(nomeMod(m.modelo))}</td><td><b>${esc(m.qtd)}</b></td><td>${m.tipo==='e'?'Nota '+esc(m.nota)+(m.forn?' · '+esc(m.forn):''):esc(m.setor)+' — '+esc(m.impNome)}</td><td>${esc(m.obs)}${quem(m.por)||m.porNome?`<small style="display:block;color:var(--mut)">por ${esc(quem(m.por)||m.porNome)}</small>`:''}</td><td><button class="x so-admin" data-del="${esc(m.id)}">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
+    :'<div class="empty">Nenhum registro encontrado.</div>';
+  relatorios(M,I,MV,setores);
+  // cadastros
+  $('mList').innerHTML=M.map(m=>`<li><span class="t">${esc(m.nome)}<small>Mínimo ${+m.min||0} · ${saldo(m.id)} em estoque</small></span><span><button class="ed" data-em="${esc(m.id)}">Editar</button><button class="x" data-dm="${esc(m.id)}">Apagar</button></span></li>`).join('')||'<li class="empty">Nenhum modelo ainda.</li>';
+  $('iList').innerHTML=I.map(i=>`<li><span class="t"><b>${esc(i.nome)}</b><small>Setor: ${esc(i.setor)} · Toner: ${esc(nomeMod(i.modelo))}</small></span><span><button class="ed" data-ei="${esc(i.id)}">Editar</button><button class="x so-admin" data-di="${esc(i.id)}">Apagar</button></span></li>`).join('')||'<li class="empty">Nenhuma impressora ainda.</li>';
+}
+
+// baixa: setor -> impressora -> toner, com filtro pelo toner
+function listasBaixa(){
+  const I=imps(),mid=$('bMod').value,set=$('bSet').value;
+  const doToner=mid&&filtro?I.filter(i=>i.modelo===mid):I;
+  const setores=[...new Set(doToner.map(i=>i.setor))].sort((a,b)=>a.localeCompare(b,'pt'));
+  if(document.activeElement!==$('bSet'))opts($('bSet'),setores.map(s=>({v:s,t:s})),!I.length?'Cadastre uma impressora primeiro':mid&&filtro?'Setores que usam este toner':'Escolha o setor');
+  const ims=doToner.filter(i=>i.setor===$('bSet').value);
+  if(document.activeElement!==$('bImp')){
+    const cur=$('bImp').value;
+    opts($('bImp'),(cur&&S.impressoras[cur]?.setor===$('bSet').value?I.filter(i=>i.setor===$('bSet').value):ims).map(i=>({v:i.id,t:i.nome})),$('bSet').value?'Escolha a impressora':'Escolha o setor antes');
+    if(!$('bImp').value&&ims.length===1){$('bImp').value=ims[0].id;const m=ims[0].modelo;if(S.modelos[m])$('bMod').value=m}
+  }
+}
+function hintBaixa(){
+  const m=$('bMod').value;
+  $('bHint').innerHTML=m?`Em estoque agora: <b>${saldo(m)}</b>`+(saldo(m)<=0?' — <b style="color:var(--red)">sem estoque, a baixa vai deixar o saldo negativo</b>':''):'';
+}
+function hintEnt(){const m=$('eMod').value;$('eHint').innerHTML=m?`Em estoque agora: <b>${saldo(m)}</b>`:''}
+
+
+// relatórios
+const dias=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+const n1=x=>x.toLocaleString('pt-BR',{maximumFractionDigits:1});
+function barras(rows,cls,fmt){
+  if(!rows.length)return '<div class="empty">Sem dados no período.</div>';
+  const mx=Math.max(...rows.map(r=>r.v),1);
+  return '<div class="bars">'+rows.map(r=>`<div class="bar"><span class="k" title="${esc(r.k)}">${esc(r.k)}</span><span class="tr"><span class="f ${cls||''}" style="display:block;width:${(r.v/mx*100).toFixed(1)}%"></span></span><span class="v">${fmt?fmt(r.v):n1(r.v)}</span></div>`).join('')+'</div>';
+}
+function relatorios(M,I,MV,setores){
+  opts($('rSetor'),setores.map(s=>({v:s,t:s})),'Todos os setores');
+  const per=+$('rPer').value,fs=$('rSetor').value,hj=hoje();
+  let ini='';
+  if(per){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-per+1);ini=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'}
+  const todasS=MV.filter(m=>m.tipo==='s'&&(!fs||m.setor===fs));
+  const S2=todasS.filter(m=>!ini||m.data>=ini);
+  const E2=MV.filter(m=>m.tipo==='e'&&(!ini||m.data>=ini));
+  if(!MV.some(m=>m.tipo==='s')){$('rel').innerHTML='<div class="empty">Os relatórios aparecem assim que houver baixas registradas.</div>';$('rTitulo').textContent='Relatórios';return}
+  // meses do período
+  const primeira=todasS.length?todasS[todasS.length-1].data:hj;
+  const iniEf=ini&&ini>primeira?ini:primeira;
+  const nMeses=Math.max(1,(+hj.slice(0,4)-+iniEf.slice(0,4))*12+(+hj.slice(5,7)-+iniEf.slice(5,7))+1);
+  const tot=S2.reduce((a,m)=>a+(+m.qtd||0),0);
+  // duração: intervalo entre trocas da mesma impressora e mesmo toner (usa todo o histórico até o fim do período)
+  const porImp={};
+  for(const m of todasS){const k=(m.impressora||m.setor+'|'+m.impNome)+'|'+m.modelo;(porImp[k]=porImp[k]||{setor:m.setor,imp:m.impNome,modelo:m.modelo,d:[]}).d.push(m.data)}
+  const ints=[];
+  for(const g of Object.values(porImp)){const d=g.d.sort();for(let i=1;i<d.length;i++){if(ini&&d[i]<ini)continue;const x=dias(d[i-1],d[i]);if(x>0)ints.push({setor:g.setor,imp:g.imp,modelo:g.modelo,x,fim:d[i]})}}
+  const media=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
+  // por setor
+  const st={};
+  for(const m of S2){const o=st[m.setor]=st[m.setor]||{q:0,n:0,int:[],ult:''};o.q+=+m.qtd||0;o.n++;if(m.data>o.ult)o.ult=m.data}
+  for(const i of ints)if(st[i.setor])st[i.setor].int.push(i.x);
+  const setRows=Object.entries(st).map(([k,o])=>({k,q:o.q,n:o.n,mes:o.q/nMeses,dur:media(o.int),ult:o.ult})).sort((a,b)=>b.q-a.q);
+  // por modelo
+  const pm={};for(const m of S2)pm[m.modelo]=(pm[m.modelo]||0)+(+m.qtd||0);
+  const modRows=Object.entries(pm).map(([id,v])=>({k:nomeMod(id),v,id})).sort((a,b)=>b.v-a.v);
+  // por impressora
+  const pi={};for(const m of S2){const k=m.setor+' — '+m.impNome;pi[k]=(pi[k]||0)+(+m.qtd||0)}
+  const impRows=Object.entries(pi).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v).slice(0,10);
+  // mensal
+  const meses=[];{const d=new Date();d.setDate(1);for(let i=Math.min(nMeses,12)-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);meses.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}}
+  const mm=meses.map(k=>({k,v:S2.filter(m=>m.data.startsWith(k)).reduce((a,m)=>a+(+m.qtd||0),0)}));
+  const mxm=Math.max(...mm.map(x=>x.v),1);
+  const nomesMes=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  // previsão de estoque (consumo médio mensal no período, todos os setores)
+  const consMod={};for(const m of MV)if(m.tipo==='s'&&(!ini||m.data>=ini))consMod[m.modelo]=(consMod[m.modelo]||0)+(+m.qtd||0);
+  const prev=M.map(m=>{const c=(consMod[m.id]||0)/nMeses,s=saldo(m.id);return{k:m.nome,s,c,meses:c?s/c:null}}).filter(r=>r.c>0).sort((a,b)=>a.meses-b.meses);
+  const durGeral=media(ints.filter(i=>!fs||i.setor===fs).map(i=>i.x));
+  const top=modRows[0],topSet=setRows[0];
+  $('rTitulo').textContent=top?`${top.k} é o toner mais trocado${fs?' em '+fs:''}`:'Relatórios';
+  $('rel').innerHTML=`
+<div class="kpis">
+<div class="kpi"><div class="n">${tot}</div><div class="l">toners trocados no período</div></div>
+<div class="kpi"><div class="n">${n1(tot/nMeses)}</div><div class="l">trocas por mês, em média</div></div>
+<div class="kpi"><div class="n">${durGeral?Math.round(durGeral)+' dias':'—'}</div><div class="l">duração média de um toner${durGeral?'':' (precisa de 2 trocas na mesma impressora)'}</div></div>
+<div class="kpi"><div class="n">${E2.reduce((a,m)=>a+(+m.qtd||0),0)}</div><div class="l">toners recebidos em notas no período</div></div>
+${!fs&&topSet?`<div class="kpi"><div class="n" style="font-size:24px">${esc(topSet.k)}</div><div class="l">setor que mais consome (${topSet.q} toners)</div></div>`:''}
+</div>
+<div class="two">
+<div><h3>Toners mais trocados</h3>${barras(modRows.slice(0,10),'r')}</div>
+<div><h3>Trocas por mês</h3><div class="cols">${mm.map(x=>`<div><b>${x.v||''}</b><i style="height:${(x.v/mxm*85).toFixed(1)}%"></i>${nomesMes[+x.k.slice(5)-1]}</div>`).join('')}</div></div>
+</div>
+${fs?'':`<div class="two">
+<div><h3>Consumo por setor (toners)</h3>${barras(setRows.map(r=>({k:r.k,v:r.q})))}</div>
+<div><h3>Quanto dura um toner em cada setor (dias)</h3>${barras(setRows.filter(r=>r.dur).map(r=>({k:r.k,v:r.dur})).sort((a,b)=>a.v-b.v),'g',v=>Math.round(v)+' d')}<p class="hint">Média de dias entre uma troca e a próxima na mesma impressora. Quanto menor, mais rápido o setor gasta.</p></div>
+</div>`}
+<h3>Comparação entre setores</h3>
+<div class="scroll"><table class="cmp"><thead><tr><th>Setor</th><th>Trocas</th><th class="hm">Por mês</th><th>Dura</th><th>Troca a cada</th><th class="hm">Última troca</th></tr></thead><tbody>
+${setRows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td>${r.q}</td><td class="hm">${n1(r.mes)}</td><td>${r.dur?Math.round(r.dur)+' d':'—'}</td><td>${r.q?Math.round(nMeses*30.4/r.q)+' d':'—'}</td><td class="hm">${fData(r.ult)}</td></tr>`).join('')||'<tr><td>Sem baixas no período.</td></tr>'}
+</tbody></table></div>
+<p class="hint">"Dura" é a média de dias que um toner dura em cada impressora do setor. "Troca a cada" olha o setor inteiro: com várias impressoras, o setor troca mais vezes do que cada uma.</p>
+<div class="two">
+<div><h3>Impressoras que mais consomem</h3>${barras(impRows,'a')}</div>
+<div><h3>Estoque dá para quanto tempo</h3>${prev.length?`<div class="bars">${prev.map(r=>`<div class="bar"><span class="k" title="${esc(r.k)}">${esc(r.k)}</span><span class="tr"><span class="f ${r.meses<1?'r':r.meses<2?'a':'g'}" style="display:block;width:${Math.min(100,Math.max(0,r.meses)/6*100).toFixed(1)}%"></span></span><span class="v">${r.s<=0?'zerado':n1(r.meses)+' m'}</span></div>`).join('')}</div><p class="hint">Saldo atual dividido pelo consumo médio mensal de todos os setores. A barra cheia equivale a 6 meses ou mais.</p>`:'<div class="empty">Sem consumo no período.</div>'}</div>
+</div>`;
+}
+
+// usuários
+function renderUsuarios(){
+  if(PAPEL!=='admin')return;
+  const P=Object.entries(S.pedidos).filter(([id])=>!S.usuarios[id]);
+  $('uPend').innerHTML=P.length?'<h3 style="margin-top:0">Pedidos de acesso</h3><ul class="list">'+P.map(([id,p])=>`<li><span class="t"><b>${esc(p.nome)}</b><small>pediu acesso${p.quando?' em '+new Date(p.quando).toLocaleDateString('pt-BR'):''}</small></span><span><button class="btn green" style="min-height:44px;padding:8px 12px;font-size:15px" data-lib="${esc(id)}" data-p="notas">Administrativo</button> <button class="btn" style="min-height:44px;padding:8px 12px;font-size:15px" data-lib="${esc(id)}" data-p="saida">Técnico</button> <button class="x" data-rec="${esc(id)}">Recusar</button></span></li>`).join('')+'</ul><h3>Usuários liberados</h3>':'';
+  if($('uList').contains(document.activeElement))return;
+  const U=Object.entries(S.usuarios).sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt'));
+  $('uList').innerHTML=U.map(([id,u])=>`<li><span class="t"><b>${esc(u.nome)}</b></span><span style="display:flex;gap:8px;align-items:center"><select data-up="${esc(id)}" style="margin:0;min-height:44px">${Object.entries(PAPEIS).map(([k,t])=>`<option value="${k}"${u.papel===k?' selected':''}>${t}</option>`).join('')}</select><button class="x" data-rem="${esc(id)}">Remover</button></span></li>`).join('')||(P.length?'':'<li class="empty">Ninguém liberado ainda. Quando alguém abrir o sistema, o pedido de acesso aparece aqui.</li>');
+}
+$('uList').addEventListener('change',e=>{const sel=e.target.closest('[data-up]');if(!sel)return;const id=sel.dataset.up,u=S.usuarios[id];if(!u)return;sel.blur();put('usuarios',id,{...u,papel:sel.value});toast(u.nome+' agora é '+PAPEIS[sel.value])});
+$('fAcesso').addEventListener('submit',e=>{e.preventDefault();const nome=$('aNome').value.trim();if(!nome||!myId)return;put('pedidos',myId,{nome,quando:Date.now()});});
+
+// abas
+function allowed(v){const pp=papel();if(!$('v-'+v)||v==='acesso')return false;if(v==='cadastros')return pp==='admin'||pp==='notas';if(v==='entrada')return pp==='admin'||pp==='notas';return true}
+function show(v){
+  if(PAPEL&&!allowed(v))v='baixa';
+  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===v);
+  for(const s of document.querySelectorAll('main section'))s.hidden=s.id!=='v-'+v&&s.id!=='v-acesso';
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
+}
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+const ini=location.hash.slice(1);show(['baixa','entrada','estoque','relatorios','historico','cadastros'].includes(ini)?ini:'baixa');
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if($('v-'+h))show(h)});
+
+// baixa
+$('bData').value=hoje();$('eData').value=hoje();
+$('bImp').addEventListener('change',()=>{filtro=false;const i=S.impressoras[$('bImp').value];if(i&&S.modelos[i.modelo])$('bMod').value=i.modelo;hintBaixa()});
+$('bSet').addEventListener('change',()=>{$('bSet').blur();$('bImp').value='';if(!filtro)$('bMod').value='';listasBaixa();hintBaixa()});
+$('bMod').addEventListener('change',()=>{filtro=!!$('bMod').value;const i=S.impressoras[$('bImp').value];if(i&&i.modelo!==$('bMod').value){$('bImp').value='';$('bSet').value=''}$('bMod').blur();listasBaixa();hintBaixa()});$('eMod').addEventListener('change',hintEnt);
+const fOS=n=>n?'#'+String(n).padStart(5,'0'):'';
+const pausa=ms=>new Promise(r=>setTimeout(r,ms));
+async function proximaOS(){
+  const maxLocal=Math.max(0,...Object.values(S.movs).map(m=>+m.os||0));
+  if(local)return maxLocal+1;
+  const ref=db.doc('contador/os');
+  for(let t=0;t<25;t++){
+    const r=await ref.acquire({holder:myId||'anon-'+uid(),ttlMs:5000});
+    if(r.acquired){const sn=await ref.get();const n=Math.max(sn.exists?+sn.data().n||0:0,maxLocal)+1;await ref.set({n});return n}
+    await pausa(250+Math.random()*400);
+  }
+  throw {code:'unavailable'};
+}
+const meuNome=()=>DEMO?({admin:'Administrador',notas:'Carla Mendes',saida:'Rafael Souza'}[papel()]):quem(myId)||(dono||local?'Administrador':'');
+$('fBaixa').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const i=S.impressoras[$('bImp').value],mid=$('bMod').value,q=Math.max(1,parseInt($('bQtd').value)||1);
+  if(!i||!mid)return;
+  const btn=$('fBaixa').querySelector('button[type=submit]');if(btn.disabled)return;
+  btn.disabled=true;btn.textContent='Gerando número…';
+  let os;try{os=await proximaOS()}catch(err){btn.disabled=false;btn.textContent='Dar baixa';toast('Não foi possível gerar o número da baixa. Tente de novo.');return}
+  btn.disabled=false;btn.textContent='Dar baixa';
+  const id=uid();
+  put('movs',id,{tipo:'s',os,modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
+  toast(`Baixa ${fOS(os)} registrada: ${q}× ${nomeMod(mid)} — ${i.setor}`,()=>del('movs',id));
+  filtro=false;$('bImp').value='';$('bMod').value='';$('bSet').value='';$('bQtd').value=1;$('bObs').value='';$('bData').value=hoje();listasBaixa();hintBaixa();$('bSet').focus();
+});
+// entrada
+$('fEnt').addEventListener('submit',e=>{
+  e.preventDefault();if(!allowed('entrada'))return;
+  const mid=$('eMod').value,q=Math.max(1,parseInt($('eQtd').value)||1);if(!mid)return;
+  const id=uid();
+  put('movs',id,{tipo:'e',modelo:mid,qtd:q,data:$('eData').value||hoje(),nota:$('eNota').value.trim(),forn:$('eForn').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
+  toast(`Entrada lançada: ${q}× ${nomeMod(mid)}`,()=>del('movs',id));
+  $('eQtd').value=1;$('eMod').value='';hintEnt();$('eMod').focus();
+});
+// histórico
+$('hOS').addEventListener('input',render);
+$('demoPapel').addEventListener('change',render);
+for(const k of ['hTipo','hSetor','hMod','hMes','rPer','rSetor'])$(k).addEventListener('change',render);
+// confirmação de exclusão em dois cliques
+function confirmar(btn,fn){if(btn.dataset.ok){fn()}else{const t=btn.textContent;btn.dataset.ok=1;btn.textContent='Confirmar?';setTimeout(()=>{if(btn.isConnected){delete btn.dataset.ok;btn.textContent=t}},3000)}}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.lib){const id=b.dataset.lib,p=S.pedidos[id];if(!p)return;put('usuarios',id,{nome:p.nome,papel:b.dataset.p}).then(()=>del('pedidos',id));toast(p.nome+' liberado como '+PAPEIS[b.dataset.p])}
+  if(b.dataset.rec){const id=b.dataset.rec;confirmar(b,()=>del('pedidos',id))}
+  if(b.dataset.rem){const id=b.dataset.rem;confirmar(b,()=>del('usuarios',id))}
+  if(b.dataset.del){const id=b.dataset.del,old=S.movs[id];confirmar(b,()=>{del('movs',id);toast('Registro apagado',()=>put('movs',id,old))})}
+  if(b.dataset.dm){const id=b.dataset.dm;
+    if(Object.values(S.movs).some(m=>m.modelo===id)||Object.values(S.impressoras).some(i=>i.modelo===id)){toast('Esse modelo tem histórico ou impressoras ligadas. Edite em vez de apagar.');return}
+    confirmar(b,()=>del('modelos',id))}
+  if(b.dataset.di){const id=b.dataset.di,old=S.impressoras[id];confirmar(b,()=>{del('impressoras',id);toast('Impressora apagada',()=>put('impressoras',id,old))})}
+  if(b.dataset.em){const m=S.modelos[b.dataset.em];editMod=b.dataset.em;$('mNome').value=m.nome;$('mMin').value=+m.min||0;$('mBtn').textContent='Salvar modelo';$('mCancel').hidden=false;$('mNome').focus()}
+  if(b.dataset.go)show(b.dataset.go);
+  if(b.dataset.es){const x=S.setores[b.dataset.es];editSet=b.dataset.es;$('sNome').value=x.nome;$('sBtn').textContent='Salvar setor';$('sCancel').hidden=false;$('sNome').focus()}
+  if(b.dataset.ds){const id=b.dataset.ds,nm=S.setores[id]?.nome;if(Object.values(S.impressoras).some(i=>i.setor===nm)){toast('Esse setor tem impressoras. Mude ou apague as impressoras antes.');return}confirmar(b,()=>del('setores',id))}
+  if(b.dataset.ei){const i=S.impressoras[b.dataset.ei];editImp=b.dataset.ei;if(![...$('iSetor').options].some(o=>o.value===i.setor))$('iSetor').add(new Option(i.setor,i.setor));$('iSetor').value=i.setor;$('iNome').value=i.nome;$('iMod').value=i.modelo;$('iBtn').textContent='Salvar impressora';$('iCancel').hidden=false;$('iSetor').focus()}
+});
+function resetMod(){editMod=null;$('fMod').reset();$('mMin').value=minPad();$('mBtn').textContent='Adicionar modelo';$('mCancel').hidden=true}
+function resetImp(){editImp=null;$('fImp').reset();$('iBtn').textContent='Adicionar impressora';$('iCancel').hidden=true}
+function resetSet(){editSet=null;$('fSet').reset();$('sBtn').textContent='Adicionar setor';$('sCancel').hidden=true}
+$('sCancel').onclick=resetSet;
+$('fSet').addEventListener('submit',async e=>{e.preventDefault();const nome=$('sNome').value.trim();if(!nome)return;
+  const dup=sets().find(x=>x.nome.toLowerCase()===nome.toLowerCase());if(dup&&dup.id!==editSet){toast('Esse setor já está cadastrado.');return}
+  const id=editSet||uid(),antigo=editSet&&S.setores[editSet].nome;
+  await put('setores',id,{nome});
+  if(antigo&&antigo!==nome)for(const [iid,i] of Object.entries(S.impressoras))if(i.setor===antigo)await put('impressoras',iid,{...i,setor:nome});
+  toast(editSet?'Setor salvo':'Setor adicionado');resetSet();$('sNome').focus()});
+$('mCancel').onclick=resetMod;
+$('fCfg').addEventListener('submit',async e=>{e.preventDefault();const v=Math.max(0,parseInt($('cMin').value)||0);
+  await put('config','geral',{...(S.config.geral||{}),minPadrao:v});
+  for(const [id,m] of Object.entries(S.modelos))if((+m.min||0)!==v)await put('modelos',id,{...m,min:v});
+  toast('Mínimo '+v+' aplicado a todos os toners')});
+$('cList').addEventListener('change',e=>{const i=e.target.closest('[data-cm]');if(!i)return;const id=i.dataset.cm,m=S.modelos[id];if(!m)return;const v=Math.max(0,parseInt(i.value)||0);i.value=v;
+  if((+m.min||0)!==v){i.blur();put('modelos',id,{...m,min:v});toast('Mínimo de '+m.nome+' agora é '+v)}});$('iCancel').onclick=resetImp;
+$('fMod').addEventListener('submit',e=>{e.preventDefault();const nome=$('mNome').value.trim();if(!nome)return;
+  if(!editMod&&mods().some(m=>m.nome.toLowerCase()===nome.toLowerCase())){toast('Esse modelo já está cadastrado.');return}
+  put('modelos',editMod||uid(),{nome,min:Math.max(0,parseInt($('mMin').value)||0)});toast(editMod?'Modelo salvo':'Modelo adicionado');resetMod();$('mNome').focus()});
+$('fImp').addEventListener('submit',e=>{e.preventDefault();const setor=$('iSetor').value.trim(),nome=$('iNome').value.trim(),modelo=$('iMod').value;if(!setor||!nome||!modelo)return;
+  put('impressoras',editImp||uid(),{setor,nome,modelo});toast(editImp?'Impressora salva':'Impressora adicionada');resetImp();$('iSetor').focus()});
+
+// conexão
+function modoLocal(){if(local)return;local=true;loadLocal();$('local').hidden=false;$('sync').textContent='Modo local';render()}
+// tema (preferência de cada pessoa, salva neste aparelho)
+function aplicaTema(t){document.documentElement.classList.remove('t-a','t-b','t-c');if(t)document.documentElement.classList.add('t-'+t);$('tema').value=t||''}
+try{aplicaTema(localStorage.getItem('toners-tema')||'')}catch(e){}
+$('tema').addEventListener('change',()=>{const t=$('tema').value;aplicaTema(t);try{localStorage.setItem('toners-tema',t)}catch(e){}});
+render();
+(async()=>{
+  try{db=window.claude&&await window.claude.use('db')}catch(e){db=null}
+  if(!db){modoLocal();return}
+  try{user=await window.claude.use('user')}catch(e){user=null}
+  if(user){try{[dono,myId]=await Promise.all([user.isOwner(),user.id()])}catch(e){}}
+  render();
+  let pend=new Set(COLS);
+  const timer=setTimeout(()=>{if(pend.size)$('sync').textContent='Sem conexão com os dados ainda…'},10000);
+  for(const c of COLS){
+    db.collection(c).onSnapshot(snap=>{
+      const o={};for(const d of snap.docs)o[d.id]=d.data();S[c]=o;
+      if(!snap.metadata.fromCache)pend.delete(c);
+      if(!pend.has('usuarios')&&!pend.has('pedidos'))usrOk=true;
+      if(!pend.size){clearTimeout(timer);$('sync').textContent='Dados salvos ✓'}
+      render();
+    },err=>{clearTimeout(timer);$('sync').textContent='Erro ao carregar dados'});
+  }
+})();
+}
+</script>
+</body>
+</html>

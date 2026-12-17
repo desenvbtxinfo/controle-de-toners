@@ -260,12 +260,13 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <div class="row" id="expBar" hidden style="justify-content:flex-end;gap:8px;margin-bottom:10px"><button type="button" class="btn green" id="expXls" style="flex:0 1 auto">Exportar Excel</button><button type="button" class="btn" id="expPdf" style="flex:0 1 auto;background:var(--red)">Exportar PDF</button></div>
 <div class="subnav" id="relNav" role="tablist"><button type="button" role="tab" data-rel="geral" aria-selected="true">Visão geral</button><button type="button" role="tab" data-rel="tec" aria-selected="false">Trocas por técnico</button></div>
 <div id="relTec" hidden>
-<p class="sub">Lista as trocas de toner feitas por cada técnico. Escolha o período e, se quiser, o setor ou o técnico.</p>
+<p class="sub">Lista as trocas de toner feitas por cada técnico. Escolha o período e, se quiser, o setor, o técnico ou os números de ticket.</p>
 <div class="row">
 <label>De<input id="rtDe" type="date"></label>
 <label>Até<input id="rtAte" type="date"></label>
 <label>Setor<select id="rtSetor"></select></label>
 <label>Técnico<select id="rtTec"></select></label>
+<label>Ticket <small>(vários: separe por vírgula)</small><input id="rtTicket" inputmode="numeric" placeholder="Ex.: 4521, 4530" autocomplete="off"></label>
 </div>
 <div id="relTecOut" style="margin-top:16px"></div>
 </div>
@@ -640,17 +641,17 @@ function relTecnicos(MV,setores){
   opts($('rtSetor'),setores.map(s=>({v:s,t:s})),'Todos os setores');
   opts($('rtTec'),[...new Set(TS.map(nomeTec))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>({v:n,t:n})),'Todos os técnicos');
   let de=$('rtDe').value,ate=$('rtAte').value;if(de&&ate&&de>ate)[de,ate]=[ate,de];
-  const fs=$('rtSetor').value,ft=$('rtTec').value;
-  const L=TS.filter(m=>(!de||m.data>=de)&&(!ate||m.data<=ate)&&(!fs||m.setor===fs)&&(!ft||nomeTec(m)===ft));
+  const fs=$('rtSetor').value,ft=$('rtTec').value,tks=($('rtTicket').value.match(/\d+/g)||[]).map(Number);
+  const L=TS.filter(m=>(!de||m.data>=de)&&(!ate||m.data<=ate)&&(!fs||m.setor===fs)&&(!ft||nomeTec(m)===ft)&&(!tks.length||tks.includes(+m.ticket)));
   REL.tec=null;
-  if(!L.length){$('relTecOut').innerHTML='<div class="empty">Nenhuma troca nesse período'+(fs?' em '+esc(fs):'')+(ft?' feita por '+esc(ft):'')+'.</div>';return}
-  const g={};for(const m of L){const k=nomeTec(m),o=g[k]=g[k]||{q:0,n:0,set:new Set(),mot:{},ult:''};o.q+=+m.qtd||0;o.n++;o.set.add(m.setor);if(m.motivo)o.mot[m.motivo]=(o.mot[m.motivo]||0)+1;if(m.data>o.ult)o.ult=m.data}
+  if(!L.length){$('relTecOut').innerHTML='<div class="empty">Nenhuma troca nesse período'+(fs?' em '+esc(fs):'')+(ft?' feita por '+esc(ft):'')+(tks.length?' com ticket '+esc(tks.join(', ')):'')+'.</div>';return}
+  const g={};for(const m of L){const k=nomeTec(m),o=g[k]=g[k]||{q:0,n:0,set:new Set(),tk:[],mot:{},ult:''};o.q+=+m.qtd||0;o.n++;o.set.add(m.setor);if(m.ticket)o.tk.push(m.ticket);if(m.motivo)o.mot[m.motivo]=(o.mot[m.motivo]||0)+1;if(m.data>o.ult)o.ult=m.data}
   const rows=Object.entries(g).map(([k,o])=>({k,...o})).sort((a,b)=>b.q-a.q);
   const tot=L.reduce((a,m)=>a+(+m.qtd||0),0);
   const serie=m=>S.impressoras[m.impressora]?.serie||'';
-  REL.tec={titulo:'Trocas de toner por técnico',filtros:`Período: ${fData(de)} a ${fData(ate)} · Setor: ${fs||'todos'} · Técnico: ${ft||'todos'}`,arq:'trocas-por-tecnico',tabelas:[
-    {nome:'Por técnico',cab:['Técnico','Toners trocados','Registros','Setores atendidos','Motivos','Última troca'],linhas:rows.map(r=>[r.k,r.q,r.n,r.set.size,Object.entries(r.mot).map(([k,v])=>k+' '+v).join(', '),fData(r.ult)])},
-    {nome:'Trocas',cab:['Data','Nº','Ticket','Técnico','Setor','Impressora','Nº de série','Toner','Qtd','Motivo'],linhas:L.map(m=>[fData(m.data),fOS(+m.os),m.ticket||'',nomeTec(m),m.setor,m.impNome,serie(m),nomeMod(m.modelo),+m.qtd||0,m.motivo||''])}
+  REL.tec={titulo:'Trocas de toner por técnico',filtros:`Período: ${fData(de)} a ${fData(ate)} · Setor: ${fs||'todos'} · Técnico: ${ft||'todos'}${tks.length?' · Tickets: '+tks.join(', '):''}`,arq:'trocas-por-tecnico',tabelas:[
+    {nome:'Por técnico',cab:['Técnico','Toners trocados','Registros','Setores','Tickets','Motivos','Última troca'],linhas:rows.map(r=>[r.k,r.q,r.n,[...r.set].sort().join(', '),r.tk.join(', '),Object.entries(r.mot).map(([k,v])=>k+' '+v).join(', '),fData(r.ult)])},
+    {nome:'Trocas',cab:['Data','Nº','Ticket','Setor','Técnico','Impressora','Nº de série','Toner','Qtd','Motivo'],linhas:L.map(m=>[fData(m.data),fOS(+m.os),m.ticket||'',m.setor,nomeTec(m),m.impNome,serie(m),nomeMod(m.modelo),+m.qtd||0,m.motivo||''])}
   ]};
   $('relTecOut').innerHTML=`
 <div class="kpis">
@@ -660,17 +661,18 @@ function relTecnicos(MV,setores){
 </div>
 <div class="two">
 <div><h3>Toners trocados por técnico</h3>${barras(rows.map(r=>({k:r.k,v:r.q})))}</div>
-<div><h3>Resumo por técnico</h3><div class="scroll"><table class="cmp"><thead><tr><th>Técnico</th><th>Toners</th><th>Setores</th><th class="hm">Motivos</th><th class="hm">Última</th></tr></thead><tbody>
-${rows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td>${r.q}</td><td>${r.set.size}</td><td class="hm">${Object.entries(r.mot).map(([k,v])=>esc(k)+' '+v).join(', ')||'—'}</td><td class="hm">${fData(r.ult)}</td></tr>`).join('')}
+<div><h3>Resumo por técnico</h3><div class="scroll"><table class="cmp"><thead><tr><th>Técnico</th><th>Toners</th><th>Setores</th><th>Tickets</th><th class="hm">Motivos</th><th class="hm">Última</th></tr></thead><tbody>
+${rows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td>${r.q}</td><td>${esc([...r.set].sort().join(', '))}</td><td>${esc(r.tk.join(', '))||'—'}</td><td class="hm">${Object.entries(r.mot).map(([k,v])=>esc(k)+' '+v).join(', ')||'—'}</td><td class="hm">${fData(r.ult)}</td></tr>`).join('')}
 </tbody></table></div></div>
 </div>
 <h3>Trocas no período (${L.length})</h3>
-<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Nº / ticket</th><th>Técnico</th><th>Setor / impressora</th><th>Toner</th><th>Motivo</th></tr></thead><tbody>
-${L.slice(0,1000).map(m=>`<tr><td>${fData(m.data)}</td><td><b>${fOS(+m.os)}</b>${m.ticket?`<small style="display:block;color:var(--mut)">Ticket ${esc(m.ticket)}</small>`:''}</td><td>${esc(nomeTec(m))}</td><td>${esc(m.setor)}<small style="display:block;color:var(--mut)">${esc(m.impNome)}${serie(m)?' · '+esc(serie(m)):''}</small></td><td>${esc(nomeMod(m.modelo))} <b>×${esc(m.qtd)}</b></td><td>${esc(m.motivo||'—')}</td></tr>`).join('')}
+<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Ticket</th><th>Setor</th><th>Técnico</th><th>Impressora</th><th>Toner</th><th>Motivo</th></tr></thead><tbody>
+${L.slice(0,1000).map(m=>`<tr><td>${fData(m.data)}<small style="display:block;color:var(--mut)">${fOS(+m.os)}</small></td><td><b>${esc(m.ticket||'—')}</b></td><td><b>${esc(m.setor)}</b></td><td>${esc(nomeTec(m))}</td><td>${esc(m.impNome)}${serie(m)?`<small style="display:block;color:var(--mut)">Série ${esc(serie(m))}</small>`:''}</td><td>${esc(nomeMod(m.modelo))} <b>×${esc(m.qtd)}</b></td><td>${esc(m.motivo||'—')}</td></tr>`).join('')}
 </tbody></table></div>`;
 }
 $('relNav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;relVista=b.dataset.rel;render()});
 for(const k of ['rtDe','rtAte','rtSetor','rtTec'])$(k).addEventListener('change',render);
+$('rtTicket').addEventListener('input',render);
 
 // usuários
 function renderUsuarios(){

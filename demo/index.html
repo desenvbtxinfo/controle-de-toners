@@ -223,7 +223,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <div id="bInfo" hidden style="margin-top:14px;background:var(--blueSoft);border-radius:12px;padding:12px 14px;line-height:1.5"></div>
 <div class="grid g2" style="margin-top:14px">
 <label>Motivo da troca<select id="bMot" class="big" required><option value="">Escolha o motivo</option><option>Danificado</option><option>Falha / manchado</option><option>Zerado</option></select></label>
-<label>Técnico<select id="bTec" class="big"></select></label>
+<label id="bTecL">Técnico <small></small><select id="bTec" class="big"></select></label>
 <label>Data da troca<input id="bData" type="date" class="big" required></label>
 <label>Quantidade<input id="bQtd" type="number" min="1" value="1" inputmode="numeric" required></label>
 <label class="span">Observação <small>(opcional)</small><input id="bObs" placeholder="Ex.: toner vazando"></label>
@@ -292,12 +292,15 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <button type="button" role="tab" data-sub="cfg" class="so-admin">Estoque mínimo</button>
 </div>
 <div class="panel sub so-admin" data-sub="tec">
-<h3 style="margin-top:0">Técnicos</h3>
-<p class="hint" style="margin-top:0">Os técnicos cadastrados aqui aparecem para escolher no Registro de Troca de Toners.</p>
+<h3 style="margin-top:0">Login dos técnicos</h3>
+<div class="start" style="margin-bottom:14px"><p><b>Como dar login a um técnico:</b> envie o link do sistema para ele. Ele entra com a conta dele, digita o nome e clica em <b>Pedir acesso</b>. O pedido aparece aqui embaixo: clique em <b>Técnico</b> para liberar. A partir daí ele entra sozinho, registra as trocas e o nome dele já vem preenchido.</p></div>
+<div id="tPend"></div>
+<h3>Técnicos</h3>
+<p class="hint" style="margin-top:0">Quem tem login aparece aqui sozinho. Você também pode cadastrar só o nome de um técnico que não usa o sistema, para escolher no Registro de Troca de Toners.</p>
 <form id="fTec" class="grid g2">
 <label>Nome do técnico<input id="tNome" placeholder="Ex.: João Silva" required></label>
 <label>Telefone ou ramal <small>(opcional)</small><input id="tFone" inputmode="tel" placeholder="Ex.: 2045"></label>
-<button class="btn full span" type="submit" id="tBtn">Adicionar técnico</button>
+<button class="btn full span" type="submit" id="tBtn">Adicionar técnico sem login</button>
 <button class="btn ghost full span" type="button" id="tCancel" hidden>Cancelar edição</button>
 </form>
 <ul class="list" id="tList" style="margin-top:14px"></ul>
@@ -418,9 +421,16 @@ function render(){
   if(!pp&&db){$('aSemConta').hidden=!!myId;$('aPedir').hidden=!myId||!!S.pedidos[myId];$('aAguarda').hidden=!myId||!S.pedidos[myId]}
   const M=mods(),I=imps(),MV=movs(),ST=sets();
   renderUsuarios();
-  const TC=Object.entries(S.tecnicos).map(([id,v])=>({id,...v})).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt'));
+  // técnicos: os que têm login (usuários com papel Técnico) + os cadastrados só pelo nome
+  const TU=Object.entries(S.usuarios).filter(([,u])=>u.papel==='saida').map(([id,u])=>({id:'u:'+id,nome:u.nome,login:true}));
+  const TN=Object.entries(S.tecnicos).map(([id,v])=>({id,...v})).filter(t=>!TU.some(u=>String(u.nome).toLowerCase()===String(t.nome).toLowerCase()));
+  const TC=[...TU,...TN].sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt'));
+  const nTrocas=id=>Object.values(S.movs).filter(m=>m.tecnico===id).length;
   if(document.activeElement!==$('bTec'))opts($('bTec'),TC.map(t=>({v:t.id,t:t.nome})),TC.length?'Escolha o técnico':'Nenhum técnico cadastrado');
-  if(!$('tList').contains(document.activeElement))$('tList').innerHTML=TC.map(t=>{const n=Object.values(S.movs).filter(m=>m.tecnico===t.id).length;return `<li><span class="t"><b>${esc(t.nome)}</b><small>${t.fone?esc(t.fone)+' · ':''}${n} troca${n===1?'':'s'}</small></span><span><button class="ed" data-et="${esc(t.id)}">Editar</button><button class="x" data-dt="${esc(t.id)}">Apagar</button></span></li>`}).join('')||'<li class="empty">Nenhum técnico ainda.</li>';
+  const eu=pp==='saida'?(typeof DEMO!=='undefined'&&DEMO?TC.find(t=>t.nome==={notas:'Carla Mendes',saida:'Rafael Souza'}[pp]):TC.find(t=>t.id==='u:'+myId)):null;
+  if(eu)$('bTec').value=eu.id;
+  $('bTec').disabled=!!eu;$('bTecL').querySelector('small').textContent=eu?'(você)':'';
+  if(!$('tList').contains(document.activeElement))$('tList').innerHTML=TC.map(t=>{const n=nTrocas(t.id);return `<li><span class="t"><b>${esc(t.nome)}</b><small>${t.login?'<b style="color:var(--green)">Tem login</b> · ':'Sem login · '}${t.fone?esc(t.fone)+' · ':''}${n} troca${n===1?'':'s'}</small></span><span>${t.login?`<button class="x" data-rem="${esc(t.id.slice(2))}">Tirar acesso</button>`:`<button class="ed" data-et="${esc(t.id)}">Editar</button><button class="x" data-dt="${esc(t.id)}">Apagar</button>`}</span></li>`}).join('')||'<li class="empty">Nenhum técnico ainda.</li>';
   subCadastro();
   $('startB').hidden=!!(I.length&&M.length);
   const mo=M.map(m=>({v:m.id,t:m.nome+'  ·  '+saldo(m.id)+' em estoque'}));
@@ -563,6 +573,7 @@ function renderUsuarios(){
   if(PAPEL!=='admin')return;
   const P=Object.entries(S.pedidos).filter(([id])=>!S.usuarios[id]);
   $('uPend').innerHTML=P.length?'<h3 style="margin-top:0">Pedidos de acesso</h3><ul class="list">'+P.map(([id,p])=>`<li><span class="t"><b>${esc(p.nome)}</b><small>pediu acesso${p.quando?' em '+new Date(p.quando).toLocaleDateString('pt-BR'):''}</small></span><span><button class="btn green" style="min-height:44px;padding:8px 12px;font-size:15px" data-lib="${esc(id)}" data-p="notas">Administrativo</button> <button class="btn" style="min-height:44px;padding:8px 12px;font-size:15px" data-lib="${esc(id)}" data-p="saida">Técnico</button> <button class="x" data-rec="${esc(id)}">Recusar</button></span></li>`).join('')+'</ul><h3>Usuários liberados</h3>':'';
+  $('tPend').innerHTML=P.length?$('uPend').innerHTML.replace('<h3>Usuários liberados</h3>',''):'';
   if($('uList').contains(document.activeElement))return;
   const U=Object.entries(S.usuarios).sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt'));
   $('uList').innerHTML=U.map(([id,u])=>`<li><span class="t"><b>${esc(u.nome)}</b></span><span style="display:flex;gap:8px;align-items:center"><select data-up="${esc(id)}" style="margin:0;min-height:44px">${Object.entries(PAPEIS).map(([k,t])=>`<option value="${k}"${u.papel===k?' selected':''}>${t}</option>`).join('')}</select><button class="x" data-rem="${esc(id)}">Remover</button></span></li>`).join('')||(P.length?'':'<li class="empty">Ninguém liberado ainda. Quando alguém abrir o sistema, o pedido de acesso aparece aqui.</li>');
@@ -579,7 +590,7 @@ function subCadastro(v){
   for(const d of document.querySelectorAll('#v-cadastros .panel.sub'))d.hidden=d.dataset.sub!==atual;
 }
 $('cadNav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)subCadastro(b.dataset.sub)});
-function resetTec(){editTec=null;$('fTec').reset();$('tBtn').textContent='Adicionar técnico';$('tCancel').hidden=true}
+function resetTec(){editTec=null;$('fTec').reset();$('tBtn').textContent='Adicionar técnico sem login';$('tCancel').hidden=true}
 $('tCancel').onclick=resetTec;
 $('fTec').addEventListener('submit',e=>{e.preventDefault();const nome=$('tNome').value.trim(),fone=$('tFone').value.trim();if(!nome)return;
   if(Object.entries(S.tecnicos).some(([id,t])=>id!==editTec&&String(t.nome).toLowerCase()===nome.toLowerCase())){toast('Esse técnico já está cadastrado.');return}
@@ -634,7 +645,7 @@ $('fBaixa').addEventListener('submit',async e=>{
   let os;try{os=await proximaOS()}catch(err){btn.disabled=false;btn.textContent='Registrar';toast('Não foi possível gerar o número do registro. Tente de novo.');return}
   btn.disabled=false;btn.textContent='Registrar';
   const id=uid();
-  put('movs',id,{tipo:'s',os,ticket,motivo,tecnico:$('bTec').value,tecNome:S.tecnicos[$('bTec').value]?.nome||'',modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
+  put('movs',id,{tipo:'s',os,ticket,motivo,tecnico:$('bTec').value,tecNome:$('bTec').value?$('bTec').selectedOptions[0].textContent:'',modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
   toast(`Troca ${fOS(os)} registrada (ticket ${ticket}): ${q}× ${nomeMod(mid)} — ${i.setor}`,()=>del('movs',id));
   $('bTicket').value='';$('bImp').value='';$('bSet').value='';$('bMot').value='';$('bTec').value='';$('bQtd').value=1;$('bObs').value='';$('bData').value=hoje();listasBaixa();$('bTicket').focus();
 });

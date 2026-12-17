@@ -131,7 +131,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 /* temas */
 .tema{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
 .tema select{width:auto;margin:0;min-height:34px;padding:4px 8px;font-size:13px;border-radius:8px;border-width:1px}
-@media(max-width:600px){.tema span{display:none}.tema select{min-height:30px;padding:2px 6px;font-size:12px}h1{white-space:nowrap}}
+@media(max-width:600px){.tema:not(.vercomo) span{display:none}.vercomo{flex:1 0 100%}.vercomo select{flex:1}.tema select{min-height:30px;padding:2px 6px;font-size:12px}h1{white-space:nowrap}}
 /* A: app */
 .t-a{--bg:#f2f4f7}
 .t-a header{background:#fff;color:#14161a;border-bottom:1px solid #e3e6ec}
@@ -184,7 +184,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 </head>
 <body>
 <header><div class="wrap">
-<h1>Controle de toners <small style="font-size:.5em;font-weight:600;background:var(--amber);color:#14161a;padding:2px 10px;border-radius:99px;vertical-align:middle">demonstração</small></h1><span id="sync">Carregando…</span><label class="tema"><span>Tema</span><select id="tema" aria-label="Tema"><option value="">Azul</option><option value="a">App</option><option value="b">Claro</option><option value="c">Escuro</option></select></label><span id="quem"></span>
+<h1>Controle de toners <small style="font-size:.5em;font-weight:600;background:var(--amber);color:#14161a;padding:2px 10px;border-radius:99px;vertical-align:middle">demonstração</small></h1><span id="sync">Carregando…</span><label class="tema"><span>Tema</span><select id="tema" aria-label="Tema"><option value="">Azul</option><option value="a">App</option><option value="b">Claro</option><option value="c">Escuro</option></select></label><label class="tema vercomo"><span>Ver como</span><select id="demoPapel" aria-label="Ver como"><option value="admin">Administrador</option><option value="notas">Administrativo</option><option value="saida">Técnico</option></select></label><span id="quem"></span>
 <nav role="tablist">
 <button role="tab" data-v="baixa" aria-selected="true">Registro de Troca de Toners</button>
 <button role="tab" data-v="entrada" class="so-notas">Entrada Nota Fiscal</button>
@@ -193,7 +193,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <button role="tab" data-v="historico">Histórico</button>
 <button role="tab" data-v="cadastros" class="so-notas">Cadastros</button>
 </nav></div></header>
-<div class="banner" id="demoBar" style="display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 220px">Demonstração com dados fictícios. Nada aqui afeta o sistema real.</span><label style="display:flex;gap:8px;align-items:center;font-size:13px">Ver como<select id="demoPapel" style="margin:0;min-height:36px;padding:4px 8px;width:auto"><option value="admin">Administrador</option><option value="notas">Administrativo</option><option value="saida">Técnico</option></select></label></div>
+<div class="banner" id="demoBar">Demonstração com dados fictícios. Nada aqui afeta o sistema real.</div>
 <div class="banner" id="local" hidden>Modo local: os dados estão sendo salvos só neste navegador.</div>
 <main class="wrap">
 <section id="v-acesso">

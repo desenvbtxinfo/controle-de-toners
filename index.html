@@ -257,12 +257,26 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 
 <section id="v-relatorios" hidden>
 <h2 id="rTitulo">Relatórios</h2>
+<div class="row" id="expBar" hidden style="justify-content:flex-end;gap:8px;margin-bottom:10px"><button type="button" class="btn green" id="expXls" style="flex:0 1 auto">Exportar Excel</button><button type="button" class="btn" id="expPdf" style="flex:0 1 auto;background:var(--red)">Exportar PDF</button></div>
+<div class="subnav" id="relNav" role="tablist"><button type="button" role="tab" data-rel="geral" aria-selected="true">Visão geral</button><button type="button" role="tab" data-rel="tec" aria-selected="false">Trocas por técnico</button></div>
+<div id="relTec" hidden>
+<p class="sub">Lista as trocas de toner feitas por cada técnico. Escolha o período e, se quiser, o setor ou o técnico.</p>
+<div class="row">
+<label>De<input id="rtDe" type="date"></label>
+<label>Até<input id="rtAte" type="date"></label>
+<label>Setor<select id="rtSetor"></select></label>
+<label>Técnico<select id="rtTec"></select></label>
+</div>
+<div id="relTecOut" style="margin-top:16px"></div>
+</div>
+<div id="relGeral">
 <p class="sub">Consumo de toner por setor, quanto tempo cada um dura e o que mais é trocado.</p>
 <div class="row" style="max-width:640px">
 <label>Período<select id="rPer"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="0">Todo o período</option></select></label>
 <label>Setor<select id="rSetor"></select></label>
 </div>
 <div id="rel" style="margin-top:16px"></div>
+</div>
 </section>
 
 <section id="v-historico" hidden>
@@ -454,6 +468,7 @@ function render(){
   $('hist').innerHTML=H.length?`<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Tipo / nº</th><th>Toner</th><th>Qtd</th><th>Setor / nota</th><th>Obs.</th><th></th></tr></thead><tbody>${H.slice(0,500).map(m=>`<tr><td>${fData(m.data)}</td><td><span class="tag ${m.tipo==='e'?'e':'s'}">${m.tipo==='e'?'Entrada':'Saída'}</span>${m.os?` <b>${fOS(+m.os)}</b>`:''}</td><td>${esc(nomeMod(m.modelo))}</td><td><b>${esc(m.qtd)}</b></td><td>${m.tipo==='e'?'Nota '+esc(m.nota)+(m.forn?' · '+esc(m.forn):''):esc(m.setor)+' — '+esc(m.impNome)}</td><td>${m.ticket?`<b>Ticket ${esc(m.ticket)}</b><br>`:''}${m.motivo?esc(m.motivo)+(m.tecNome||m.obs?' · ':''):''}${m.tecNome?'Técnico: '+esc(m.tecNome)+(m.obs?' · ':''):''}${esc(m.obs)}${quem(m.por)||m.porNome?`<small style="display:block;color:var(--mut)">por ${esc(quem(m.por)||m.porNome)}</small>`:''}</td><td><button class="x so-admin" data-del="${esc(m.id)}">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
     :'<div class="empty">Nenhum registro encontrado.</div>';
   relatorios(M,I,MV,setores);
+  relTecnicos(MV,setores);
   // cadastros
   $('mList').innerHTML=M.map(m=>`<li><span class="t">${esc(m.nome)}<small>Mínimo ${+m.min||0} · ${saldo(m.id)} em estoque</small></span><span><button class="ed" data-em="${esc(m.id)}">Editar</button><button class="x" data-dm="${esc(m.id)}">Apagar</button></span></li>`).join('')||'<li class="empty">Nenhum modelo ainda.</li>';
   $('iList').innerHTML=I.map(i=>`<li><span class="t"><b>${esc(i.nome)}</b><small>Setor: ${esc(i.setor)}${i.serie?' · Série: '+esc(i.serie):''} · Toner: ${esc(nomeMod(i.modelo))}</small></span><span><button class="ed" data-ei="${esc(i.id)}">Editar</button><button class="x so-admin" data-di="${esc(i.id)}">Apagar</button></span></li>`).join('')||'<li class="empty">Nenhuma impressora ainda.</li>';
@@ -500,6 +515,7 @@ function relatorios(M,I,MV,setores){
   const todasS=MV.filter(m=>m.tipo==='s'&&(!fs||m.setor===fs));
   const S2=todasS.filter(m=>!ini||m.data>=ini);
   const E2=MV.filter(m=>m.tipo==='e'&&(!ini||m.data>=ini));
+  REL.geral=null;
   if(!MV.some(m=>m.tipo==='s')){$('rel').innerHTML='<div class="empty">Os relatórios aparecem assim que houver trocas registradas.</div>';$('rTitulo').textContent='Relatórios';return}
   // meses do período
   const primeira=todasS.length?todasS[todasS.length-1].data:hj;
@@ -534,6 +550,14 @@ function relatorios(M,I,MV,setores){
   const durGeral=media(ints.filter(i=>!fs||i.setor===fs).map(i=>i.x));
   const top=modRows[0],topSet=setRows[0];
   $('rTitulo').textContent=top?`${top.k} é o toner mais trocado${fs?' em '+fs:''}`:'Relatórios';
+  REL.geral={titulo:'Relatório de toners — visão geral',filtros:`Período: ${$('rPer').selectedOptions[0].textContent} · Setor: ${fs||'todos'}`,arq:'relatorio-toners',tabelas:[
+    {nome:'Resumo',cab:['Indicador','Valor'],linhas:[['Toners trocados no período',tot],['Trocas por mês, em média',+(tot/nMeses).toFixed(1)],['Duração média de um toner (dias)',durGeral?Math.round(durGeral):'—'],['Toners recebidos em notas no período',E2.reduce((a,m)=>a+(+m.qtd||0),0)]]},
+    {nome:'Por setor',cab:['Setor','Trocas','Por mês','Dura (dias)','Troca a cada (dias)','Última troca'],linhas:setRows.map(r=>[r.k,r.q,+r.mes.toFixed(1),r.dur?Math.round(r.dur):'—',r.q?Math.round(nMeses*30.4/r.q):'—',fData(r.ult)])},
+    {nome:'Por toner',cab:['Toner','Trocados'],linhas:modRows.map(r=>[r.k,r.v])},
+    {nome:'Por mês',cab:['Mês','Trocados'],linhas:mm.map(x=>[x.k.slice(5)+'/'+x.k.slice(0,4),x.v])},
+    {nome:'Por impressora',cab:['Setor — impressora','Trocados'],linhas:impRows.map(r=>[r.k,r.v])},
+    {nome:'Trocas',cab:['Data','Nº','Ticket','Setor','Impressora','Nº de série','Toner','Qtd','Motivo','Técnico'],linhas:S2.map(m=>[fData(m.data),fOS(+m.os),m.ticket||'',m.setor,m.impNome,S.impressoras[m.impressora]?.serie||'',nomeMod(m.modelo),+m.qtd||0,m.motivo||'',nomeTec(m)])}
+  ]};
   $('rel').innerHTML=`
 <div class="kpis">
 <div class="kpi"><div class="n">${tot}</div><div class="l">toners trocados no período</div></div>
@@ -560,6 +584,93 @@ ${setRows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td>${r.q}</td><td class="hm">$
 <div><h3>Estoque dá para quanto tempo</h3>${prev.length?`<div class="bars">${prev.map(r=>`<div class="bar"><span class="k" title="${esc(r.k)}">${esc(r.k)}</span><span class="tr"><span class="f ${r.meses<1?'r':r.meses<2?'a':'g'}" style="display:block;width:${Math.min(100,Math.max(0,r.meses)/6*100).toFixed(1)}%"></span></span><span class="v">${r.s<=0?'zerado':n1(r.meses)+' m'}</span></div>`).join('')}</div><p class="hint">Saldo atual dividido pelo consumo médio mensal de todos os setores. A barra cheia equivale a 6 meses ou mais.</p>`:'<div class="empty">Sem consumo no período.</div>'}</div>
 </div>`;
 }
+
+// relatório: trocas por técnico
+let relVista='geral';const REL={geral:null,tec:null};
+// exportar (Excel e PDF) — bibliotecas carregadas só quando a pessoa exporta
+let dl=null;const libs={};
+function lib(url){return libs[url]=libs[url]||new Promise((ok,er)=>{const sc=document.createElement('script');sc.src=url;sc.onload=ok;sc.onerror=()=>{delete libs[url];er({code:'lib'})};document.head.appendChild(sc)})}
+const nomeArq=(r,ext)=>r.arq+'-'+hoje()+'.'+ext;
+async function salvar(filename,data){
+  try{await dl.save({filename,data});toast('Arquivo pronto: '+filename)}
+  catch(e){const c=e&&e.code;if(c==='declined')return;toast(c==='rate_limited'?'Aguarde um instante e tente de novo.':c==='lib'?'Não foi possível carregar o exportador. Verifique a internet.':c==='host_unavailable'?'Este app não salva arquivos. Abra o sistema no navegador ou no computador.':'Não foi possível exportar aqui.')}
+}
+async function exportar(tipo){
+  const r=REL[relVista];if(!r){toast('Não há dados para exportar com esses filtros.');return}
+  const b=$(tipo==='xlsx'?'expXls':'expPdf'),t=b.textContent;b.disabled=true;b.textContent='Gerando…';
+  try{
+    if(tipo==='xlsx'){
+      await lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      const wb=XLSX.utils.book_new();
+      for(const tb of r.tabelas){const ws=XLSX.utils.aoa_to_sheet([[r.titulo],[r.filtros],[],tb.cab,...tb.linhas]);
+        ws['!cols']=tb.cab.map((c,i)=>({wch:Math.min(40,Math.max(String(c).length,...tb.linhas.map(l=>String(l[i]??'').length))+2)}));
+        XLSX.utils.book_append_sheet(wb,ws,tb.nome.slice(0,31))}
+      const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+      await salvar(nomeArq(r,'xlsx'),new Blob([buf]));
+    }else{
+      await lib('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+      await lib('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
+      const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+      doc.setFontSize(16);doc.text(r.titulo,14,16);doc.setFontSize(10);doc.setTextColor(90);doc.text(r.filtros+' · Gerado em '+fData(hoje()),14,23);doc.setTextColor(0);
+      let y=30;
+      for(const tb of r.tabelas){
+        if(y>180){doc.addPage();y=16}
+        doc.setFontSize(12);doc.text(tb.nome,14,y);
+        doc.autoTable({startY:y+3,head:[tb.cab],body:tb.linhas.length?tb.linhas.map(l=>l.map(v=>String(v??''))):[['Sem dados']],styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[10,92,255]},margin:{left:14,right:14}});
+        y=doc.lastAutoTable.finalY+10;
+      }
+      await salvar(nomeArq(r,'pdf'),doc.output('blob'));
+    }
+  }catch(e){toast(e&&e.code==='lib'?'Não foi possível carregar o exportador. Verifique a internet.':'Não foi possível gerar o arquivo.')}
+  finally{b.disabled=false;b.textContent=t}
+}
+$('expXls').addEventListener('click',()=>exportar('xlsx'));
+$('expPdf').addEventListener('click',()=>exportar('pdf'));
+(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){dl=null}$('expBar').hidden=!dl})();
+const nomeTec=m=>m.tecNome||quem(m.por)||m.porNome||'Sem identificação';
+function relTecnicos(MV,setores){
+  const geral=relVista==='geral';
+  $('relGeral').hidden=!geral;$('relTec').hidden=geral;
+  for(const b of document.querySelectorAll('#relNav button'))b.setAttribute('aria-selected',b.dataset.rel===relVista);
+  if(geral)return;
+  $('rTitulo').textContent='Trocas por técnico';
+  if(!$('rtDe').value){const d=new Date();$('rtDe').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'}
+  if(!$('rtAte').value)$('rtAte').value=hoje();
+  const TS=MV.filter(m=>m.tipo==='s');
+  opts($('rtSetor'),setores.map(s=>({v:s,t:s})),'Todos os setores');
+  opts($('rtTec'),[...new Set(TS.map(nomeTec))].sort((a,b)=>a.localeCompare(b,'pt')).map(n=>({v:n,t:n})),'Todos os técnicos');
+  let de=$('rtDe').value,ate=$('rtAte').value;if(de&&ate&&de>ate)[de,ate]=[ate,de];
+  const fs=$('rtSetor').value,ft=$('rtTec').value;
+  const L=TS.filter(m=>(!de||m.data>=de)&&(!ate||m.data<=ate)&&(!fs||m.setor===fs)&&(!ft||nomeTec(m)===ft));
+  REL.tec=null;
+  if(!L.length){$('relTecOut').innerHTML='<div class="empty">Nenhuma troca nesse período'+(fs?' em '+esc(fs):'')+(ft?' feita por '+esc(ft):'')+'.</div>';return}
+  const g={};for(const m of L){const k=nomeTec(m),o=g[k]=g[k]||{q:0,n:0,set:new Set(),mot:{},ult:''};o.q+=+m.qtd||0;o.n++;o.set.add(m.setor);if(m.motivo)o.mot[m.motivo]=(o.mot[m.motivo]||0)+1;if(m.data>o.ult)o.ult=m.data}
+  const rows=Object.entries(g).map(([k,o])=>({k,...o})).sort((a,b)=>b.q-a.q);
+  const tot=L.reduce((a,m)=>a+(+m.qtd||0),0);
+  const serie=m=>S.impressoras[m.impressora]?.serie||'';
+  REL.tec={titulo:'Trocas de toner por técnico',filtros:`Período: ${fData(de)} a ${fData(ate)} · Setor: ${fs||'todos'} · Técnico: ${ft||'todos'}`,arq:'trocas-por-tecnico',tabelas:[
+    {nome:'Por técnico',cab:['Técnico','Toners trocados','Registros','Setores atendidos','Motivos','Última troca'],linhas:rows.map(r=>[r.k,r.q,r.n,r.set.size,Object.entries(r.mot).map(([k,v])=>k+' '+v).join(', '),fData(r.ult)])},
+    {nome:'Trocas',cab:['Data','Nº','Ticket','Técnico','Setor','Impressora','Nº de série','Toner','Qtd','Motivo'],linhas:L.map(m=>[fData(m.data),fOS(+m.os),m.ticket||'',nomeTec(m),m.setor,m.impNome,serie(m),nomeMod(m.modelo),+m.qtd||0,m.motivo||''])}
+  ]};
+  $('relTecOut').innerHTML=`
+<div class="kpis">
+<div class="kpi"><div class="n">${tot}</div><div class="l">toners trocados de ${fData(de)} a ${fData(ate)}</div></div>
+<div class="kpi"><div class="n">${L.length}</div><div class="l">registros de troca</div></div>
+<div class="kpi"><div class="n">${rows.length}</div><div class="l">técnico${rows.length===1?'':'s'}</div></div>
+</div>
+<div class="two">
+<div><h3>Toners trocados por técnico</h3>${barras(rows.map(r=>({k:r.k,v:r.q})))}</div>
+<div><h3>Resumo por técnico</h3><div class="scroll"><table class="cmp"><thead><tr><th>Técnico</th><th>Toners</th><th>Setores</th><th class="hm">Motivos</th><th class="hm">Última</th></tr></thead><tbody>
+${rows.map(r=>`<tr><td><b>${esc(r.k)}</b></td><td>${r.q}</td><td>${r.set.size}</td><td class="hm">${Object.entries(r.mot).map(([k,v])=>esc(k)+' '+v).join(', ')||'—'}</td><td class="hm">${fData(r.ult)}</td></tr>`).join('')}
+</tbody></table></div></div>
+</div>
+<h3>Trocas no período (${L.length})</h3>
+<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Nº / ticket</th><th>Técnico</th><th>Setor / impressora</th><th>Toner</th><th>Motivo</th></tr></thead><tbody>
+${L.slice(0,1000).map(m=>`<tr><td>${fData(m.data)}</td><td><b>${fOS(+m.os)}</b>${m.ticket?`<small style="display:block;color:var(--mut)">Ticket ${esc(m.ticket)}</small>`:''}</td><td>${esc(nomeTec(m))}</td><td>${esc(m.setor)}<small style="display:block;color:var(--mut)">${esc(m.impNome)}${serie(m)?' · '+esc(serie(m)):''}</small></td><td>${esc(nomeMod(m.modelo))} <b>×${esc(m.qtd)}</b></td><td>${esc(m.motivo||'—')}</td></tr>`).join('')}
+</tbody></table></div>`;
+}
+$('relNav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;relVista=b.dataset.rel;render()});
+for(const k of ['rtDe','rtAte','rtSetor','rtTec'])$(k).addEventListener('change',render);
 
 // usuários
 function renderUsuarios(){

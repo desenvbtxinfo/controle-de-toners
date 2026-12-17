@@ -211,13 +211,13 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 
 <section id="v-baixa">
 <h2>Troca de Toners</h2>
-<p class="sub">Informe o ticket e escolha o setor: a impressora e o toner aparecem sozinhos. Se o setor tiver mais de uma impressora, escolha pelo número de série.</p>
+<p class="sub">Informe o ticket e escolha o setor: o número de série, a impressora e o toner aparecem sozinhos. Se o setor tiver mais de uma impressora, escolha pelo número de série.</p>
 <div class="start" id="startB" hidden><p><b>Primeiro passo:</b> cadastre os setores, os modelos de toner e as impressoras.</p><button type="button" class="btn" data-go="cadastros">Ir para Cadastros</button></div>
 <form id="fBaixa" class="panel">
 <div class="grid">
 <label>Ticket<input id="bTicket" class="big" inputmode="numeric" pattern="[0-9]+" title="Digite só números" placeholder="Ex.: 4521" autocomplete="off" required></label>
 <label>Setor<select id="bSet" class="big" required></select></label>
-<label id="bImpL" hidden>Nº de série da impressora<select id="bImp" class="big"></select></label>
+<label id="bImpL">Nº de série da impressora<select id="bImp" class="big"></select></label>
 </div>
 <div id="bInfo" hidden style="margin-top:14px;background:var(--blueSoft);border-radius:12px;padding:12px 14px;line-height:1.5"></div>
 <div class="grid g2" style="margin-top:14px">
@@ -471,9 +471,9 @@ function listasBaixa(){
   if(document.activeElement!==$('bSet'))opts($('bSet'),setores.map(s=>({v:s,t:s})),I.length?'Escolha o setor':'Cadastre uma impressora primeiro');
   const ims=I.filter(i=>i.setor===$('bSet').value).sort((a,b)=>(a.serie||'').localeCompare(b.serie||'','pt'));
   const varias=ims.length>1;
-  $('bImpL').hidden=!varias;$('bImp').required=varias;
+  $('bImp').required=varias;$('bImp').disabled=!varias;
   if(document.activeElement!==$('bImp')){
-    opts($('bImp'),ims.map(i=>({v:i.id,t:(i.serie||'sem nº de série')+'  ·  '+i.nome})),'Escolha pelo nº de série');
+    opts($('bImp'),ims.map(i=>({v:i.id,t:varias?(i.serie||'sem nº de série')+'  ·  '+i.nome:(i.serie||'Sem nº de série cadastrado')})),varias?'Escolha pelo nº de série':$('bSet').value?null:'Escolha o setor antes');
     if(ims.length===1)$('bImp').value=ims[0].id;
   }
   hintBaixa();

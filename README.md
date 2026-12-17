@@ -1,6 +1,6 @@
 # Controle de toners
 
-Sistema web para controlar o estoque de toners das impressoras da empresa: entrada por nota fiscal, baixa (saída) por setor e impressora, estoque com alerta de mínimo, relatórios e histórico.
+Sistema web para controlar o estoque de toners das impressoras da empresa: entrada por nota fiscal, registro de troca de toners por setor, estoque com alerta de mínimo, relatórios e histórico.
 
 ## Arquivos
 
@@ -20,8 +20,8 @@ O sistema roda como artifact do Claude e usa o banco de dados do artifact para g
 
 ## Abas
 
-- **Dar baixa**: saída de toner por setor e impressora, com número sequencial (#00001).
-- **Entrada (nota)**: entrada de toners por nota fiscal.
+- **Registro de Troca de Toners**: ticket (obrigatório), setor (a impressora e o toner aparecem sozinhos; se o setor tiver mais de uma impressora, escolhe-se pelo nº de série), motivo da troca (Danificado, Falha / manchado, Zerado) e data da troca. Cada registro recebe número sequencial (#00001).
+- **Entrada Nota Fiscal**: entrada de toners por nota fiscal.
 - **Estoque**: saldo por modelo e alerta de estoque mínimo.
 - **Relatórios** e **Histórico**: consumo e movimentações.
 - **Cadastros**: setores, impressoras, modelos e usuários.
@@ -29,8 +29,8 @@ O sistema roda como artifact do Claude e usa o banco de dados do artifact para g
 ## Perfis de acesso
 
 - **Administrador**: faz tudo, inclusive apagar registros e liberar usuários.
-- **Administrativo**: entrada de nota, baixa, histórico e cadastro de impressoras.
-- **Técnico**: só baixa e consulta.
+- **Administrativo**: entrada de nota, registro de trocas, histórico e cadastro de impressoras.
+- **Técnico**: só registro de trocas e consulta.
 
 Quem abre o link pela primeira vez digita o nome e o administrador libera o acesso em Cadastros > Usuários.
 

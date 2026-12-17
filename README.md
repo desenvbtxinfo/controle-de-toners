@@ -1,4 +1,4 @@
-# Controle de toners
+# Controle de Toners
 
 Sistema web para controlar o estoque de toners das impressoras da empresa: entrada por nota fiscal, registro de troca de toners por setor, estoque com alerta de mínimo, relatórios e histórico.
 
@@ -8,7 +8,7 @@ Sistema web para controlar o estoque de toners das impressoras da empresa: entra
 |---|---|
 | `index.html` | Sistema real (versão usada no dia a dia) |
 | `demo/index.html` | Demonstração com dados fictícios e seletor "Ver como" para testar cada perfil |
-| `docs/manual/Manual - Controle de toners.pdf` | Manual de uso |
+| `docs/manual/Manual - Controle de Toners.pdf` | Manual de uso |
 | `docs/layouts/` | Opções de layout (A, B e C) |
 
 ## Versões publicadas

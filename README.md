@@ -20,7 +20,7 @@ O sistema roda como artifact do Claude e usa o banco de dados do artifact para g
 
 ## Abas
 
-- **Registro de Troca de Toners**: ticket (obrigatório), setor (a impressora e o toner aparecem sozinhos; se o setor tiver mais de uma impressora, escolhe-se pelo nº de série), motivo da troca (Danificado, Falha / manchado, Zerado) e data da troca. Cada registro recebe número sequencial (#00001).
+- **Troca de Toners**: ticket (obrigatório), setor (a impressora e o toner aparecem sozinhos; se o setor tiver mais de uma impressora, escolhe-se pelo nº de série), motivo da troca (Danificado, Falha / manchado, Zerado) e data da troca. Cada registro recebe número sequencial (#00001).
 - **Entrada Nota Fiscal**: entrada de toners por nota fiscal.
 - **Cadastros** (organizado em abas): Técnicos, Impressoras, Toners, Setores, Usuários e acessos, Estoque mínimo. Os técnicos cadastrados aparecem para escolher no registro de troca.
 - **Estoque**: saldo por modelo e alerta de estoque mínimo.

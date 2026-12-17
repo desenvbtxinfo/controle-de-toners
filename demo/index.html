@@ -178,6 +178,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 .t-c input,.t-c select{background:#0f1218;color:#eef1f5}
 .t-c .toast{background:#eef1f5;color:#0f1218}
 
+.subnav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.subnav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 16px;font:700 15px Figtree,sans-serif;cursor:pointer;min-height:44px}.subnav button[aria-selected=true]{background:var(--blue);color:#fff;border-color:var(--blue)}.t-c .subnav button[aria-selected=true]{background:#ffb400;color:#14161a;border-color:#ffb400}.panel.sub[hidden]{display:none!important}
 @media(prefers-reduced-motion:no-preference){.btn{transition:transform .1s}.btn:active{transform:scale(.98)}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -222,9 +223,10 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <div id="bInfo" hidden style="margin-top:14px;background:var(--blueSoft);border-radius:12px;padding:12px 14px;line-height:1.5"></div>
 <div class="grid g2" style="margin-top:14px">
 <label>Motivo da troca<select id="bMot" class="big" required><option value="">Escolha o motivo</option><option>Danificado</option><option>Falha / manchado</option><option>Zerado</option></select></label>
+<label>Técnico<select id="bTec" class="big"></select></label>
 <label>Data da troca<input id="bData" type="date" class="big" required></label>
 <label>Quantidade<input id="bQtd" type="number" min="1" value="1" inputmode="numeric" required></label>
-<label>Observação <small>(opcional)</small><input id="bObs" placeholder="Ex.: trocado por João"></label>
+<label class="span">Observação <small>(opcional)</small><input id="bObs" placeholder="Ex.: toner vazando"></label>
 </div>
 <div class="hint" id="bHint"></div>
 <button class="btn red full" type="submit">Registrar</button>
@@ -281,29 +283,27 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 
 <section id="v-cadastros" hidden>
 <h2>Cadastros</h2>
-<p class="sub so-admin">Siga a ordem: setores, modelos de toner e por último as impressoras.</p>
-<div class="grid" style="align-items:start">
-<div class="panel so-admin">
-<h3 style="margin-top:0">1. Setores</h3>
-<form id="fSet">
-<label>Nome do setor<input id="sNome" placeholder="Ex.: Financeiro" required></label>
-<button class="btn full" type="submit" id="sBtn">Adicionar setor</button>
-<button class="btn ghost full" type="button" id="sCancel" hidden>Cancelar edição</button>
-</form>
-<ul class="list" id="sList" style="margin-top:14px"></ul>
+<div class="subnav" id="cadNav" role="tablist">
+<button type="button" role="tab" data-sub="tec" class="so-admin">Técnicos</button>
+<button type="button" role="tab" data-sub="imp">Impressoras</button>
+<button type="button" role="tab" data-sub="mod" class="so-admin">Toners</button>
+<button type="button" role="tab" data-sub="set" class="so-admin">Setores</button>
+<button type="button" role="tab" data-sub="usu" class="so-admin">Usuários e acessos</button>
+<button type="button" role="tab" data-sub="cfg" class="so-admin">Estoque mínimo</button>
 </div>
-<div class="panel so-admin">
-<h3 style="margin-top:0">2. Modelos de toner</h3>
-<form id="fMod">
-<label>Nome do modelo<input id="mNome" placeholder="Ex.: HP 105A preto" required></label>
-<label style="margin-top:10px">Estoque mínimo <small>(avisa quando chegar nele)</small><input id="mMin" type="number" min="0" value="3" inputmode="numeric"></label>
-<button class="btn full" type="submit" id="mBtn">Adicionar modelo</button>
-<button class="btn ghost full" type="button" id="mCancel" hidden>Cancelar edição</button>
+<div class="panel sub so-admin" data-sub="tec">
+<h3 style="margin-top:0">Técnicos</h3>
+<p class="hint" style="margin-top:0">Os técnicos cadastrados aqui aparecem para escolher no Registro de Troca de Toners.</p>
+<form id="fTec" class="grid g2">
+<label>Nome do técnico<input id="tNome" placeholder="Ex.: João Silva" required></label>
+<label>Telefone ou ramal <small>(opcional)</small><input id="tFone" inputmode="tel" placeholder="Ex.: 2045"></label>
+<button class="btn full span" type="submit" id="tBtn">Adicionar técnico</button>
+<button class="btn ghost full span" type="button" id="tCancel" hidden>Cancelar edição</button>
 </form>
-<ul class="list" id="mList" style="margin-top:14px"></ul>
+<ul class="list" id="tList" style="margin-top:14px"></ul>
 </div>
-<div class="panel">
-<h3 style="margin-top:0"><span class="so-admin">3. </span>Impressoras</h3>
+<div class="panel sub" data-sub="imp">
+<h3 style="margin-top:0">Impressoras</h3>
 <form id="fImp">
 <label>Setor<select id="iSetor" required></select></label>
 <label style="margin-top:10px">Impressora <small>(nome ou modelo)</small><input id="iNome" placeholder="Ex.: HP M107 sala 2" required></label>
@@ -314,15 +314,33 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 </form>
 <ul class="list" id="iList" style="margin-top:14px"></ul>
 </div>
+<div class="panel sub so-admin" data-sub="mod">
+<h3 style="margin-top:0">Toners</h3>
+<form id="fMod">
+<label>Nome do modelo<input id="mNome" placeholder="Ex.: HP 105A preto" required></label>
+<label style="margin-top:10px">Estoque mínimo <small>(avisa quando chegar nele)</small><input id="mMin" type="number" min="0" value="3" inputmode="numeric"></label>
+<button class="btn full" type="submit" id="mBtn">Adicionar modelo</button>
+<button class="btn ghost full" type="button" id="mCancel" hidden>Cancelar edição</button>
+</form>
+<ul class="list" id="mList" style="margin-top:14px"></ul>
 </div>
-<div class="panel so-admin" style="margin-top:20px" id="usuariosP">
-<h3 style="margin-top:0">Usuários</h3>
-<p class="hint" style="margin-top:0"><b>Administrativo</b>: lança notas fiscais de entrada, registra trocas, vê a movimentação e atualiza as impressoras. <b>Técnico</b>: só registra trocas e consulta. O <b>Administrador</b> (você) faz tudo: setores, toners, usuários, configurações e apagar registros.</p>
+<div class="panel sub so-admin" data-sub="set">
+<h3 style="margin-top:0">Setores</h3>
+<form id="fSet">
+<label>Nome do setor<input id="sNome" placeholder="Ex.: Financeiro" required></label>
+<button class="btn full" type="submit" id="sBtn">Adicionar setor</button>
+<button class="btn ghost full" type="button" id="sCancel" hidden>Cancelar edição</button>
+</form>
+<ul class="list" id="sList" style="margin-top:14px"></ul>
+</div>
+<div class="panel sub so-admin" data-sub="usu" id="usuariosP">
+<h3 style="margin-top:0">Usuários e acessos</h3>
+<p class="hint" style="margin-top:0">Quem vai usar o sistema abre o link e pede acesso; o pedido aparece aqui. <b>Administrativo</b>: lança notas fiscais de entrada, registra trocas, vê a movimentação e atualiza as impressoras. <b>Técnico</b>: só registra trocas e consulta. O <b>Administrador</b> (você) faz tudo: setores, toners, técnicos, usuários, configurações e apagar registros.</p>
 <div id="uPend"></div>
 <ul class="list" id="uList"></ul>
 </div>
-<div class="panel so-admin" style="margin-top:20px" id="config">
-<h3 style="margin-top:0">Configurações: estoque mínimo</h3>
+<div class="panel sub so-admin" data-sub="cfg" id="config">
+<h3 style="margin-top:0">Estoque mínimo</h3>
 <p class="hint" style="margin-top:0">Quando o saldo chegar no mínimo, o toner fica amarelo no Estoque.</p>
 <form id="fCfg" class="row" style="max-width:640px">
 <label>Mínimo padrão <small>(para todos os toners)</small><input id="cMin" type="number" min="0" inputmode="numeric" required></label>
@@ -342,9 +360,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fData=s=>{const[a,m,d]=String(s||'').split('-');return d?d+'/'+m+'/'+a:''};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const COLS=['config','setores','modelos','impressoras','movs','usuarios','pedidos'];
-const S={usuarios:{},pedidos:{},config:{},setores:{},modelos:{},impressoras:{},movs:{}};
-let filtro=false,usrOk=false,db=null,user=null,myId=null,dono=false,PAPEL=null,local=false,editMod=null,editImp=null,editSet=null;
+const COLS=['config','setores','modelos','impressoras','movs','usuarios','pedidos','tecnicos'];
+const S={tecnicos:{},usuarios:{},pedidos:{},config:{},setores:{},modelos:{},impressoras:{},movs:{}};
+let editTec=null,subCad='',filtro=false,usrOk=false,db=null,user=null,myId=null,dono=false,PAPEL=null,local=false,editMod=null,editImp=null,editSet=null;
 
 // armazenamento
 const LK='toners-demo';
@@ -400,6 +418,10 @@ function render(){
   if(!pp&&db){$('aSemConta').hidden=!!myId;$('aPedir').hidden=!myId||!!S.pedidos[myId];$('aAguarda').hidden=!myId||!S.pedidos[myId]}
   const M=mods(),I=imps(),MV=movs(),ST=sets();
   renderUsuarios();
+  const TC=Object.entries(S.tecnicos).map(([id,v])=>({id,...v})).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt'));
+  if(document.activeElement!==$('bTec'))opts($('bTec'),TC.map(t=>({v:t.id,t:t.nome})),TC.length?'Escolha o técnico':'Nenhum técnico cadastrado');
+  if(!$('tList').contains(document.activeElement))$('tList').innerHTML=TC.map(t=>{const n=Object.values(S.movs).filter(m=>m.tecnico===t.id).length;return `<li><span class="t"><b>${esc(t.nome)}</b><small>${t.fone?esc(t.fone)+' · ':''}${n} troca${n===1?'':'s'}</small></span><span><button class="ed" data-et="${esc(t.id)}">Editar</button><button class="x" data-dt="${esc(t.id)}">Apagar</button></span></li>`}).join('')||'<li class="empty">Nenhum técnico ainda.</li>';
+  subCadastro();
   $('startB').hidden=!!(I.length&&M.length);
   const mo=M.map(m=>({v:m.id,t:m.nome+'  ·  '+saldo(m.id)+' em estoque'}));
   // baixa
@@ -426,7 +448,7 @@ function render(){
   const H=MV.filter(m=>(!fos||+m.os===fos||+m.ticket===fos)&&(!ft||m.tipo===ft)&&(!fs||m.setor===fs)&&(!fm||m.modelo===fm)&&(!fmes||(m.data||'').startsWith(fmes)));
   let te=0,ts=0;for(const m of H)m.tipo==='e'?te+=+m.qtd:ts+=+m.qtd;
   $('hResumo').innerHTML=H.length?`<b>${H.length}</b> registros · <b>${te}</b> entraram · <b>${ts}</b> saíram`:'';
-  $('hist').innerHTML=H.length?`<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Tipo / nº</th><th>Toner</th><th>Qtd</th><th>Setor / nota</th><th>Obs.</th><th></th></tr></thead><tbody>${H.slice(0,500).map(m=>`<tr><td>${fData(m.data)}</td><td><span class="tag ${m.tipo==='e'?'e':'s'}">${m.tipo==='e'?'Entrada':'Saída'}</span>${m.os?` <b>${fOS(+m.os)}</b>`:''}</td><td>${esc(nomeMod(m.modelo))}</td><td><b>${esc(m.qtd)}</b></td><td>${m.tipo==='e'?'Nota '+esc(m.nota)+(m.forn?' · '+esc(m.forn):''):esc(m.setor)+' — '+esc(m.impNome)}</td><td>${m.ticket?`<b>Ticket ${esc(m.ticket)}</b><br>`:''}${m.motivo?esc(m.motivo)+(m.obs?' · ':''):''}${esc(m.obs)}${quem(m.por)||m.porNome?`<small style="display:block;color:var(--mut)">por ${esc(quem(m.por)||m.porNome)}</small>`:''}</td><td><button class="x so-admin" data-del="${esc(m.id)}">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
+  $('hist').innerHTML=H.length?`<div class="scroll"><table class="hist"><thead><tr><th>Data</th><th>Tipo / nº</th><th>Toner</th><th>Qtd</th><th>Setor / nota</th><th>Obs.</th><th></th></tr></thead><tbody>${H.slice(0,500).map(m=>`<tr><td>${fData(m.data)}</td><td><span class="tag ${m.tipo==='e'?'e':'s'}">${m.tipo==='e'?'Entrada':'Saída'}</span>${m.os?` <b>${fOS(+m.os)}</b>`:''}</td><td>${esc(nomeMod(m.modelo))}</td><td><b>${esc(m.qtd)}</b></td><td>${m.tipo==='e'?'Nota '+esc(m.nota)+(m.forn?' · '+esc(m.forn):''):esc(m.setor)+' — '+esc(m.impNome)}</td><td>${m.ticket?`<b>Ticket ${esc(m.ticket)}</b><br>`:''}${m.motivo?esc(m.motivo)+(m.tecNome||m.obs?' · ':''):''}${m.tecNome?'Técnico: '+esc(m.tecNome)+(m.obs?' · ':''):''}${esc(m.obs)}${quem(m.por)||m.porNome?`<small style="display:block;color:var(--mut)">por ${esc(quem(m.por)||m.porNome)}</small>`:''}</td><td><button class="x so-admin" data-del="${esc(m.id)}">Apagar</button></td></tr>`).join('')}</tbody></table></div>`
     :'<div class="empty">Nenhum registro encontrado.</div>';
   relatorios(M,I,MV,setores);
   // cadastros
@@ -548,12 +570,31 @@ function renderUsuarios(){
 $('uList').addEventListener('change',e=>{const sel=e.target.closest('[data-up]');if(!sel)return;const id=sel.dataset.up,u=S.usuarios[id];if(!u)return;sel.blur();put('usuarios',id,{...u,papel:sel.value});toast(u.nome+' agora é '+PAPEIS[sel.value])});
 $('fAcesso').addEventListener('submit',e=>{e.preventDefault();const nome=$('aNome').value.trim();if(!nome||!myId)return;put('pedidos',myId,{nome,quando:Date.now()});});
 
+// subabas de Cadastros
+function subCadastro(v){
+  if(v)subCad=v;
+  const vis=[...document.querySelectorAll('#cadNav button')].filter(b=>getComputedStyle(b).display!=='none').map(b=>b.dataset.sub);
+  const atual=vis.includes(subCad)?subCad:(vis[0]||'imp');
+  for(const b of document.querySelectorAll('#cadNav button'))b.setAttribute('aria-selected',b.dataset.sub===atual);
+  for(const d of document.querySelectorAll('#v-cadastros .panel.sub'))d.hidden=d.dataset.sub!==atual;
+}
+$('cadNav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)subCadastro(b.dataset.sub)});
+function resetTec(){editTec=null;$('fTec').reset();$('tBtn').textContent='Adicionar técnico';$('tCancel').hidden=true}
+$('tCancel').onclick=resetTec;
+$('fTec').addEventListener('submit',e=>{e.preventDefault();const nome=$('tNome').value.trim(),fone=$('tFone').value.trim();if(!nome)return;
+  if(Object.entries(S.tecnicos).some(([id,t])=>id!==editTec&&String(t.nome).toLowerCase()===nome.toLowerCase())){toast('Esse técnico já está cadastrado.');return}
+  put('tecnicos',editTec||uid(),{nome,fone});toast(editTec?'Técnico salvo':'Técnico adicionado');resetTec();$('tNome').focus()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.et){const t=S.tecnicos[b.dataset.et];if(!t)return;editTec=b.dataset.et;$('tNome').value=t.nome;$('tFone').value=t.fone||'';$('tBtn').textContent='Salvar técnico';$('tCancel').hidden=false;$('tNome').focus()}
+  if(b.dataset.dt){const id=b.dataset.dt,old=S.tecnicos[id];confirmar(b,()=>{del('tecnicos',id);toast('Técnico apagado',()=>put('tecnicos',id,old))})}
+});
 // abas
 function allowed(v){const pp=papel();if(!$('v-'+v)||v==='acesso')return false;if(v==='cadastros')return pp==='admin'||pp==='notas';if(v==='entrada')return pp==='admin'||pp==='notas';return true}
 function show(v){
   if(PAPEL&&!allowed(v))v='baixa';
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===v);
   for(const s of document.querySelectorAll('main section'))s.hidden=s.id!=='v-'+v&&s.id!=='v-acesso';
+  if(v==='cadastros')subCadastro();
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
 }
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
@@ -593,9 +634,9 @@ $('fBaixa').addEventListener('submit',async e=>{
   let os;try{os=await proximaOS()}catch(err){btn.disabled=false;btn.textContent='Registrar';toast('Não foi possível gerar o número do registro. Tente de novo.');return}
   btn.disabled=false;btn.textContent='Registrar';
   const id=uid();
-  put('movs',id,{tipo:'s',os,ticket,motivo,modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
+  put('movs',id,{tipo:'s',os,ticket,motivo,tecnico:$('bTec').value,tecNome:S.tecnicos[$('bTec').value]?.nome||'',modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
   toast(`Troca ${fOS(os)} registrada (ticket ${ticket}): ${q}× ${nomeMod(mid)} — ${i.setor}`,()=>del('movs',id));
-  $('bTicket').value='';$('bImp').value='';$('bSet').value='';$('bMot').value='';$('bQtd').value=1;$('bObs').value='';$('bData').value=hoje();listasBaixa();$('bTicket').focus();
+  $('bTicket').value='';$('bImp').value='';$('bSet').value='';$('bMot').value='';$('bTec').value='';$('bQtd').value=1;$('bObs').value='';$('bData').value=hoje();listasBaixa();$('bTicket').focus();
 });
 // entrada
 $('fEnt').addEventListener('submit',e=>{

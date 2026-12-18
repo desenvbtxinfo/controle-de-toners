@@ -365,7 +365,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 </form>
 <h3 style="margin-top:28px">Servidor de e-mail</h3>
 <p class="hint" style="margin-top:0">Dados da conta que vai enviar os avisos. Para preencher rápido, escolha o provedor:</p>
-<div class="subnav" style="margin-bottom:6px"><button type="button" data-prov="gmail">Gmail</button><button type="button" data-prov="office">Outlook / Office 365</button><button type="button" data-prov="hostinger">Hostinger</button><button type="button" data-prov="locaweb">Locaweb</button></div>
+<div class="subnav" style="margin-bottom:6px"><button type="button" data-prov="gmail">Gmail</button><button type="button" data-prov="office">Outlook / Office 365</button><button type="button" data-prov="hostinger">Hostinger</button><button type="button" data-prov="locaweb">Locaweb</button><button type="button" data-prov="geral">Servidor geral (outro)</button></div>
 <form id="fSmtp" style="max-width:640px">
 <h4 style="margin:14px 0 4px">Saída (SMTP)</h4>
 <div class="grid g2">
@@ -377,6 +377,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <label>E-mail do remetente<input id="sFrom" type="email" autocomplete="off" placeholder="Ex.: avisos@empresa.com.br"></label>
 </div>
 <h4 style="margin:18px 0 4px">Entrada (IMAP)</h4>
+<label style="display:flex;gap:10px;align-items:center;margin-bottom:8px"><input type="checkbox" id="iMesmo" style="width:24px;height:24px;min-height:0;margin:0"> Usar o mesmo servidor e usuário da saída (SMTP)</label>
 <div class="grid g2">
 <label>Servidor IMAP<input id="iHost" autocomplete="off" placeholder="Ex.: imap.empresa.com.br"></label>
 <label>Porta<input id="iPorta" type="number" min="1" max="65535" inputmode="numeric" placeholder="993"></label>
@@ -782,7 +783,7 @@ function renderMail(){
   desenhaDest();
   if(!$('fSmtp').contains(document.activeElement)){const c2=S.config.smtp||{},o=c2.smtp||{},im=c2.imap||{};
     $('sHost').value=o.host||'';$('sPorta').value=o.porta||'';$('sCripto').value=o.cripto||'starttls';$('sUser').value=o.user||'';$('sNome').value=o.nome||'';$('sFrom').value=o.from||'';
-    $('iHost').value=im.host||'';$('iPorta').value=im.porta||'';$('iCripto').value=im.cripto||'ssl';$('iUser').value=im.user||''}
+    $('iHost').value=im.host||'';$('iPorta').value=im.porta||'';$('iCripto').value=im.cripto||'ssl';$('iUser').value=im.user||'';$('iMesmo').checked=!!im.mesmo;espelha()}
   const A=movs().filter(m=>m.tipo==='s'&&m.aviso).slice(0,15);
   $('mList').innerHTML=A.map(m=>`<li><span class="t"><b>${fOS(+m.os)} · ticket ${esc(m.ticket||'—')}</b><small>${fData(m.data)} · ${esc(m.setor)} · ${esc(nomeMod(m.modelo))}</small></span><span class="tag ${m.aviso==='enviado'?'e':'s'}">${m.aviso==='enviado'?'Enviado'+(m.avisadoEm?' '+new Date(m.avisadoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''):m.aviso==='simulado'?'Simulado':'Na fila'}</span></li>`).join('')||'<li class="empty">Nenhum aviso ainda.</li>';
 }
@@ -791,16 +792,18 @@ $('fMail').addEventListener('submit',e=>{e.preventDefault();if($('mNovo').value.
   mEdit=false;
   put('config','email',{ativo,para,estoqueMin:$('mMin').checked});toast(ativo?'Avisos ligados para '+para.length+' e-mail'+(para.length===1?'':'s'):'Avisos por e-mail desligados')});
 // servidor de e-mail (SMTP/IMAP); a senha nunca é guardada
-const PROV={gmail:['smtp.gmail.com',587,'starttls','imap.gmail.com',993,'ssl'],office:['smtp.office365.com',587,'starttls','outlook.office365.com',993,'ssl'],hostinger:['smtp.hostinger.com',465,'ssl','imap.hostinger.com',993,'ssl'],locaweb:['email-ssl.com.br',465,'ssl','email-ssl.com.br',993,'ssl']};
+const PROV={geral:['',587,'starttls','',993,'ssl'],gmail:['smtp.gmail.com',587,'starttls','imap.gmail.com',993,'ssl'],office:['smtp.office365.com',587,'starttls','outlook.office365.com',993,'ssl'],hostinger:['smtp.hostinger.com',465,'ssl','imap.hostinger.com',993,'ssl'],locaweb:['email-ssl.com.br',465,'ssl','email-ssl.com.br',993,'ssl']};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prov]');if(!b)return;const v=PROV[b.dataset.prov];
-  [$('sHost').value,$('sPorta').value,$('sCripto').value,$('iHost').value,$('iPorta').value,$('iCripto').value]=v;$('sHost').focus();toast('Preenchido para '+b.textContent+'. Complete o usuário e clique em Salvar servidor.')});
+  [$('sHost').value,$('sPorta').value,$('sCripto').value,$('iHost').value,$('iPorta').value,$('iCripto').value]=v;espelha();$('sHost').focus();toast(b.dataset.prov==='geral'?'Servidor geral: digite o servidor, a porta e a criptografia do seu provedor.':'Preenchido para '+b.textContent+'. Complete o usuário e clique em Salvar servidor.')});
+function espelha(){const m=$('iMesmo').checked;$('iHost').disabled=m;$('iUser').disabled=m;if(m){$('iHost').value=$('sHost').value;$('iUser').value=$('sUser').value}}
+for(const k of ['iMesmo','sHost','sUser'])$(k).addEventListener('input',espelha);$('iMesmo').addEventListener('change',espelha);
 const portaPad={smtp:{ssl:465,starttls:587,nenhuma:25},imap:{ssl:993,starttls:143,nenhuma:143}};
 $('sCripto').addEventListener('change',()=>{$('sPorta').value=portaPad.smtp[$('sCripto').value]});
 $('iCripto').addEventListener('change',()=>{$('iPorta').value=portaPad.imap[$('iCripto').value]});
 $('fSmtp').addEventListener('submit',e=>{e.preventDefault();
   const from=$('sFrom').value.trim();if(from&&!emailOk(from)){toast('E-mail do remetente inválido.');$('sFrom').focus();return}
   const porta=x=>{const n=parseInt(x);return n>0&&n<65536?n:''};
-  put('config','smtp',{smtp:{host:$('sHost').value.trim(),porta:porta($('sPorta').value),cripto:$('sCripto').value,user:$('sUser').value.trim(),nome:$('sNome').value.trim(),from},imap:{host:$('iHost').value.trim(),porta:porta($('iPorta').value),cripto:$('iCripto').value,user:$('iUser').value.trim()}});
+  put('config','smtp',{smtp:{host:$('sHost').value.trim(),porta:porta($('sPorta').value),cripto:$('sCripto').value,user:$('sUser').value.trim(),nome:$('sNome').value.trim(),from},imap:{mesmo:$('iMesmo').checked,host:$('iHost').value.trim(),porta:porta($('iPorta').value),cripto:$('iCripto').value,user:$('iUser').value.trim()}});
   $('fSmtp').querySelector('button[type=submit]').blur();toast('Servidor de e-mail salvo')});
 function renderPerm(){
   if(PAPEL!=='admin'||$('permT').contains(document.activeElement))return;

@@ -304,6 +304,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <button type="button" role="tab" data-sub="usu" class="so-admin">Usuários e acessos</button>
 <button type="button" role="tab" data-sub="cfg" class="so-admin">Estoque mínimo</button>
 <button type="button" role="tab" data-sub="perm" class="so-admin">Permissões</button>
+<button type="button" role="tab" data-sub="mail" class="so-admin">Avisos por e-mail</button>
 </div>
 <div class="panel sub so-admin" data-sub="tec">
 <h3 style="margin-top:0">Técnicos</h3>
@@ -348,6 +349,19 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <p class="hint" style="margin-top:0">Quem vai usar o sistema abre o link e pede acesso; o pedido aparece aqui. O que <b>Administrativo</b> e <b>Técnico</b> podem fazer você escolhe na aba <b>Permissões</b>. O <b>Administrador</b> (você) faz tudo, inclusive setores, toners, usuários, configurações e apagar registros.</p>
 <div id="uPend"></div>
 <ul class="list" id="uList"></ul>
+</div>
+<div class="panel sub so-admin" data-sub="mail">
+<h3 style="margin-top:0">Avisos por e-mail</h3>
+<p class="hint" style="margin-top:0" id="mailInfo">Cada troca registrada com o aviso ligado entra na fila de envio. A lista "Últimos avisos" mostra o que já saiu e o que está esperando.</p>
+<form id="fMail" style="max-width:640px">
+<label class="chk" style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="mAtivo" style="width:24px;height:24px;min-height:0;margin:0"> Enviar um e-mail a cada troca de toner</label>
+<label style="margin-top:12px">Enviar para <small>(um ou mais e-mails, separados por vírgula)</small><textarea id="mPara" rows="2" placeholder="Ex.: ti@empresa.com.br, compras@empresa.com.br" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></textarea></label>
+<label class="chk" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mMin" style="width:24px;height:24px;min-height:0;margin:0"> Avisar também quando o toner trocado chegar no estoque mínimo</label>
+<p class="hint">O e-mail traz: nº da troca, ticket, data, setor, impressora e nº de série, toner, motivo, quem registrou e quanto sobrou no estoque.</p>
+<button class="btn full" type="submit">Salvar avisos</button>
+</form>
+<h3>Últimos avisos</h3>
+<ul class="list" id="mList"></ul>
 </div>
 <div class="panel sub so-admin" data-sub="perm">
 <h3 style="margin-top:0">Permissões</h3>
@@ -436,7 +450,7 @@ function render(){
   // técnicos com login (usuários com nível Técnico)
   const TU=Object.entries(S.usuarios).filter(([,u])=>u.papel==='saida').sort((a,b)=>String(a[1].nome).localeCompare(String(b[1].nome),'pt'));
   $('tList').innerHTML=TU.map(([id,u])=>{const n=Object.values(S.movs).filter(m=>m.tipo==='s'&&m.por===id).length;return `<li><span class="t"><b>${esc(u.nome)}</b><small>${n} troca${n===1?'':'s'} registrada${n===1?'':'s'}</small></span><span><button class="x" data-rem="${esc(id)}">Tirar acesso</button></span></li>`}).join('')||'<li class="empty">Nenhum técnico com login ainda.</li>';
-  renderPerm();
+  renderPerm();renderMail();
   for(const b of document.querySelectorAll('nav button'))b.hidden=!!pp&&!allowed(b.dataset.v);
   for(const b of document.querySelectorAll('#cadNav button[data-perm]'))b.hidden=!pode(b.dataset.perm);
   subCadastro();
@@ -723,6 +737,17 @@ $('cadNav').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 const PERMS=[['baixa','Troca de Toners (registrar trocas)'],['entrada','Entrada Nota Fiscal'],['estoque','Ver o estoque'],['relatorios','Ver os relatórios'],['historico','Ver o histórico'],['impressoras','Cadastrar e editar impressoras']];
 const PERM_PADRAO={notas:{baixa:true,entrada:true,estoque:true,relatorios:true,historico:true,impressoras:true},saida:{baixa:true,entrada:false,estoque:true,relatorios:true,historico:true,impressoras:false}};
 function pode(k,pp){pp=pp||papel();if(pp==='admin')return true;if(!pp)return false;const c=S.config.permissoes?.[pp];const v=c&&k in c?c[k]:PERM_PADRAO[pp]?.[k];return !!v}
+const emailsOk=t=>(t.match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/g)||[]);
+function renderMail(){
+  if(PAPEL!=='admin')return;
+  const c=S.config.email||{};
+  if(!$('fMail').contains(document.activeElement)){$('mAtivo').checked=!!c.ativo;$('mPara').value=(c.para||[]).join(', ');$('mMin').checked=!!c.estoqueMin}
+  const A=movs().filter(m=>m.tipo==='s'&&m.aviso).slice(0,15);
+  $('mList').innerHTML=A.map(m=>`<li><span class="t"><b>${fOS(+m.os)} · ticket ${esc(m.ticket||'—')}</b><small>${fData(m.data)} · ${esc(m.setor)} · ${esc(nomeMod(m.modelo))}</small></span><span class="tag ${m.aviso==='enviado'?'e':'s'}">${m.aviso==='enviado'?'Enviado'+(m.avisadoEm?' '+new Date(m.avisadoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''):m.aviso==='simulado'?'Simulado':'Na fila'}</span></li>`).join('')||'<li class="empty">Nenhum aviso ainda.</li>';
+}
+$('fMail').addEventListener('submit',e=>{e.preventDefault();const para=[...new Set(emailsOk($('mPara').value).map(x=>x.toLowerCase()))];const ativo=$('mAtivo').checked;
+  if(ativo&&!para.length){toast('Informe pelo menos um e-mail válido.');$('mPara').focus();return}
+  put('config','email',{ativo,para,estoqueMin:$('mMin').checked});toast(ativo?'Avisos ligados para '+para.length+' e-mail'+(para.length===1?'':'s'):'Avisos por e-mail desligados')});
 function renderPerm(){
   if(PAPEL!=='admin'||$('permT').contains(document.activeElement))return;
   $('permT').innerHTML='<thead><tr><th>Pode…</th><th>Administrativo</th><th>Técnico</th></tr></thead><tbody>'+PERMS.map(([k,t])=>`<tr><td>${esc(t)}</td>${['notas','saida'].map(pp=>`<td><input type="checkbox" aria-label="${esc(t)} — ${PAPEIS[pp]}" data-perm="${pp}:${k}"${pode(k,pp)?' checked':''}></td>`).join('')}</tr>`).join('')+'</tbody>';
@@ -777,8 +802,9 @@ $('fBaixa').addEventListener('submit',async e=>{
   let os;try{os=await proximaOS()}catch(err){btn.disabled=false;btn.textContent='Registrar';toast('Não foi possível gerar o número do registro. Tente de novo.');return}
   btn.disabled=false;btn.textContent='Registrar';
   const id=uid();
-  put('movs',id,{tipo:'s',os,ticket,motivo,modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
-  toast(`Troca ${fOS(os)} registrada (ticket ${ticket}): ${q}× ${nomeMod(mid)} — ${i.setor}`,()=>del('movs',id));
+  const cm=S.config.email||{},avisa=!!(cm.ativo&&(cm.para||[]).length);
+  put('movs',id,{...(avisa?{aviso:'pendente'}:{}),tipo:'s',os,ticket,motivo,modelo:mid,qtd:q,data:$('bData').value||hoje(),impressora:$('bImp').value,setor:i.setor,impNome:i.nome,obs:$('bObs').value.trim(),por:myId,porNome:meuNome(),criado:Date.now()});
+  toast(`Troca ${fOS(os)} registrada (ticket ${ticket}): ${q}× ${nomeMod(mid)} — ${i.setor}`+(avisa?' · aviso por e-mail na fila':''),()=>del('movs',id));
   $('bTicket').value='';$('bImp').value='';$('bSet').value='';$('bMot').value='';$('bQtd').value=1;$('bObs').value='';$('bData').value=hoje();listasBaixa();$('bTicket').focus();
 });
 // entrada

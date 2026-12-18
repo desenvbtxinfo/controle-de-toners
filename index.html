@@ -355,10 +355,12 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <p class="hint" style="margin-top:0" id="mailInfo">Cada troca registrada com o aviso ligado entra na fila de envio. A lista "Últimos avisos" mostra o que já saiu e o que está esperando.</p>
 <form id="fMail" style="max-width:640px">
 <label class="chk" style="display:flex;gap:10px;align-items:center;font-weight:700"><input type="checkbox" id="mAtivo" style="width:24px;height:24px;min-height:0;margin:0"> Enviar um e-mail a cada troca de toner</label>
-<label style="margin-top:12px">Enviar para <small>(um ou mais e-mails, separados por vírgula)</small><textarea id="mPara" rows="2" placeholder="Ex.: ti@empresa.com.br, compras@empresa.com.br" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></textarea></label>
+<div style="margin-top:14px"><b>Quem recebe</b> <small style="color:var(--mut)">(qualquer e-mail: da empresa, Gmail, Outlook…)</small></div>
+<div class="row" style="margin-top:6px;align-items:end"><label style="flex:1 1 240px">Novo e-mail<input id="mNovo" type="email" inputmode="email" autocomplete="off" placeholder="Ex.: ti@empresa.com.br"></label><button class="btn" type="button" id="mAdd" style="flex:0 1 auto">Adicionar</button></div>
+<ul class="list" id="mDest" style="margin-top:8px"></ul>
 <label class="chk" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mMin" style="width:24px;height:24px;min-height:0;margin:0"> Avisar também quando o toner trocado chegar no estoque mínimo</label>
 <p class="hint">O e-mail traz: nº da troca, ticket, data, setor, impressora e nº de série, toner, motivo, quem registrou e quanto sobrou no estoque.</p>
-<button class="btn full" type="submit">Salvar avisos</button>
+<button class="btn full" type="submit" style="margin-top:12px">Salvar avisos</button>
 </form>
 <h3>Últimos avisos</h3>
 <ul class="list" id="mList"></ul>
@@ -737,16 +739,28 @@ $('cadNav').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 const PERMS=[['baixa','Troca de Toners (registrar trocas)'],['entrada','Entrada Nota Fiscal'],['estoque','Ver o estoque'],['relatorios','Ver os relatórios'],['historico','Ver o histórico'],['impressoras','Cadastrar e editar impressoras']];
 const PERM_PADRAO={notas:{baixa:true,entrada:true,estoque:true,relatorios:true,historico:true,impressoras:true},saida:{baixa:true,entrada:false,estoque:true,relatorios:true,historico:true,impressoras:false}};
 function pode(k,pp){pp=pp||papel();if(pp==='admin')return true;if(!pp)return false;const c=S.config.permissoes?.[pp];const v=c&&k in c?c[k]:PERM_PADRAO[pp]?.[k];return !!v}
-const emailsOk=t=>(t.match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/g)||[]);
+const emailOk=t=>/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(t);
+let mPara=[],mEdit=false;
+function desenhaDest(){$('mDest').innerHTML=mPara.map((e,i)=>`<li><span class="t"><b>${esc(e)}</b></span><button type="button" class="x" data-mrem="${i}">Remover</button></li>`).join('')||'<li class="empty">Nenhum e-mail ainda. Digite acima e clique em Adicionar.</li>'}
+function addEmail(){const v=$('mNovo').value.trim().toLowerCase();if(!v)return;
+  const lista=v.split(/[\s,;]+/).filter(Boolean),ruins=lista.filter(x=>!emailOk(x));
+  if(ruins.length){toast('E-mail inválido: '+ruins.join(', '));$('mNovo').focus();return}
+  let n=0;for(const x of lista)if(!mPara.includes(x)){mPara.push(x);n++}
+  mEdit=true;$('mNovo').value='';desenhaDest();toast(n?'E-mail adicionado. Clique em Salvar avisos para gravar.':'Esse e-mail já está na lista.');$('mNovo').focus()}
+$('mAdd').addEventListener('click',addEmail);
+$('mNovo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addEmail()}});
+$('mDest').addEventListener('click',e=>{const b=e.target.closest('[data-mrem]');if(!b)return;mPara.splice(+b.dataset.mrem,1);mEdit=true;desenhaDest();toast('E-mail removido. Clique em Salvar avisos para gravar.')});
 function renderMail(){
   if(PAPEL!=='admin')return;
   const c=S.config.email||{};
-  if(!$('fMail').contains(document.activeElement)){$('mAtivo').checked=!!c.ativo;$('mPara').value=(c.para||[]).join(', ');$('mMin').checked=!!c.estoqueMin}
+  if(!$('fMail').contains(document.activeElement)){$('mAtivo').checked=!!c.ativo;$('mMin').checked=!!c.estoqueMin;if(!mEdit)mPara=[...(c.para||[])]}
+  desenhaDest();
   const A=movs().filter(m=>m.tipo==='s'&&m.aviso).slice(0,15);
   $('mList').innerHTML=A.map(m=>`<li><span class="t"><b>${fOS(+m.os)} · ticket ${esc(m.ticket||'—')}</b><small>${fData(m.data)} · ${esc(m.setor)} · ${esc(nomeMod(m.modelo))}</small></span><span class="tag ${m.aviso==='enviado'?'e':'s'}">${m.aviso==='enviado'?'Enviado'+(m.avisadoEm?' '+new Date(m.avisadoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''):m.aviso==='simulado'?'Simulado':'Na fila'}</span></li>`).join('')||'<li class="empty">Nenhum aviso ainda.</li>';
 }
-$('fMail').addEventListener('submit',e=>{e.preventDefault();const para=[...new Set(emailsOk($('mPara').value).map(x=>x.toLowerCase()))];const ativo=$('mAtivo').checked;
-  if(ativo&&!para.length){toast('Informe pelo menos um e-mail válido.');$('mPara').focus();return}
+$('fMail').addEventListener('submit',e=>{e.preventDefault();if($('mNovo').value.trim()){addEmail();if($('mNovo').value.trim())return}const para=[...mPara];const ativo=$('mAtivo').checked;
+  if(ativo&&!para.length){toast('Adicione pelo menos um e-mail.');$('mNovo').focus();return}
+  mEdit=false;
   put('config','email',{ativo,para,estoqueMin:$('mMin').checked});toast(ativo?'Avisos ligados para '+para.length+' e-mail'+(para.length===1?'':'s'):'Avisos por e-mail desligados')});
 function renderPerm(){
   if(PAPEL!=='admin'||$('permT').contains(document.activeElement))return;

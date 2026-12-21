@@ -195,6 +195,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <button role="tab" data-v="historico">Histórico</button>
 <button role="tab" data-v="cadastros">Cadastros</button>
 </nav></div></header>
+<div class="banner" id="visita" hidden>Você está usando a demonstração como visitante: o que você registrar fica salvo só neste navegador. <button type="button" id="visitaLimpa" style="min-height:0;padding:2px 10px;margin-left:6px;font-size:13px">Recomeçar do zero</button></div>
 <div class="banner" id="local" hidden>Modo local: os dados estão sendo salvos só neste navegador.</div>
 <main class="wrap">
 <section id="v-acesso">
@@ -359,7 +360,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <div style="margin-top:14px"><b>Quem recebe</b> <small style="color:var(--mut)">(qualquer e-mail: da empresa, Gmail, Outlook…)</small></div>
 <div class="row" style="margin-top:6px;align-items:end"><label style="flex:1 1 240px">Novo e-mail<input id="mNovo" type="email" inputmode="email" autocomplete="off" placeholder="Ex.: ti@empresa.com.br"></label><button class="btn" type="button" id="mAdd" style="flex:0 1 auto">Adicionar</button></div>
 <ul class="list" id="mDest" style="margin-top:8px"></ul>
-<label class="chk" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mMin" style="width:24px;height:24px;min-height:0;margin:0"> Avisar também quando o toner trocado chegar no estoque mínimo</label>
+<label class="chk" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="mEstMin" style="width:24px;height:24px;min-height:0;margin:0"> Avisar também quando o toner trocado chegar no estoque mínimo</label>
 <p class="hint">O e-mail traz: nº da troca, ticket, data, setor, impressora e nº de série, toner, motivo, quem registrou e quanto sobrou no estoque.</p>
 <button class="btn full" type="submit" style="margin-top:12px">Salvar avisos</button>
 </form>
@@ -425,15 +426,24 @@ let editTec=null,subCad='',filtro=false,usrOk=false,db=null,user=null,myId=null,
 const LK='toners-demo';
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)for(const c of COLS)S[c]=j[c]||{}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}}
+// Visitante da demonstração sem permissão de gravar: as alterações ficam
+// só neste navegador (por cima dos dados fictícios compartilhados).
+const OVK='toners-demo-visita';let visita=false,OV={};const BASE={};
+function saveOV(){try{localStorage.setItem(OVK,JSON.stringify(OV))}catch(e){}}
+function comOV(c,o){const v=OV[c];if(v)for(const id in v){if(v[id]===null)delete o[id];else o[id]=v[id]}return o}
+function guardaOV(col,id,obj){(OV[col]=OV[col]||{})[id]=obj;saveOV()}
+function modoVisita(){if(visita)return;visita=true;try{OV=JSON.parse(localStorage.getItem(OVK)||'{}')||{}}catch(e){OV={}}for(const c of COLS)S[c]=comOV(c,{...S[c]});$('visita').hidden=false;render()}
 async function put(col,id,obj){
   S[col][id]=obj;render();
   if(local){saveLocal();return}
-  try{await db.doc(col+'/'+id).set(obj)}catch(e){erro(e)}
+  if(visita){guardaOV(col,id,obj);return}
+  try{await db.doc(col+'/'+id).set(obj)}catch(e){if(e&&e.code==='invalid_argument'){modoVisita();S[col][id]=obj;guardaOV(col,id,obj);render();return}erro(e)}
 }
 async function del(col,id){
   delete S[col][id];render();
   if(local){saveLocal();return}
-  try{await db.doc(col+'/'+id).delete()}catch(e){erro(e)}
+  if(visita){guardaOV(col,id,null);return}
+  try{await db.doc(col+'/'+id).delete()}catch(e){if(e&&e.code==='invalid_argument'){modoVisita();delete S[col][id];guardaOV(col,id,null);render();return}erro(e)}
 }
 function erro(e){
   const c=e&&e.code;
@@ -779,7 +789,7 @@ $('mDest').addEventListener('click',e=>{const b=e.target.closest('[data-mrem]');
 function renderMail(){
   if(PAPEL!=='admin')return;
   const c=S.config.email||{};
-  if(!$('fMail').contains(document.activeElement)){$('mAtivo').checked=!!c.ativo;$('mMin').checked=!!c.estoqueMin;if(!mEdit)mPara=[...(c.para||[])]}
+  if(!$('fMail').contains(document.activeElement)){$('mAtivo').checked=!!c.ativo;$('mEstMin').checked=!!c.estoqueMin;if(!mEdit)mPara=[...(c.para||[])]}
   desenhaDest();
   if(!$('fSmtp').contains(document.activeElement)){const c2=S.config.smtp||{},o=c2.smtp||{},im=c2.imap||{};
     $('sHost').value=o.host||'';$('sPorta').value=o.porta||'';$('sCripto').value=o.cripto||'starttls';$('sUser').value=o.user||'';$('sNome').value=o.nome||'';$('sFrom').value=o.from||'';
@@ -790,7 +800,7 @@ function renderMail(){
 $('fMail').addEventListener('submit',e=>{e.preventDefault();if($('mNovo').value.trim()){addEmail();if($('mNovo').value.trim())return}const para=[...mPara];const ativo=$('mAtivo').checked;
   if(ativo&&!para.length){toast('Adicione pelo menos um e-mail.');$('mNovo').focus();return}
   mEdit=false;
-  put('config','email',{ativo,para,estoqueMin:$('mMin').checked});toast(ativo?'Avisos ligados para '+para.length+' e-mail'+(para.length===1?'':'s'):'Avisos por e-mail desligados')});
+  put('config','email',{ativo,para,estoqueMin:$('mEstMin').checked});toast(ativo?'Avisos ligados para '+para.length+' e-mail'+(para.length===1?'':'s'):'Avisos por e-mail desligados')});
 // servidor de e-mail (SMTP/IMAP); a senha nunca é guardada
 const PROV={geral:['',587,'starttls','',993,'ssl'],gmail:['smtp.gmail.com',587,'starttls','imap.gmail.com',993,'ssl'],office:['smtp.office365.com',587,'starttls','outlook.office365.com',993,'ssl'],hostinger:['smtp.hostinger.com',465,'ssl','imap.hostinger.com',993,'ssl'],locaweb:['email-ssl.com.br',465,'ssl','email-ssl.com.br',993,'ssl']};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-prov]');if(!b)return;const v=PROV[b.dataset.prov];
@@ -836,11 +846,11 @@ const fOS=n=>n?'#'+String(n).padStart(5,'0'):'';
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
 async function proximaOS(){
   const maxLocal=Math.max(0,...Object.values(S.movs).map(m=>+m.os||0));
-  if(local)return maxLocal+1;
+  if(local||visita)return maxLocal+1;
   const ref=db.doc('contador/os');
   for(let t=0;t<25;t++){
-    const r=await ref.acquire({holder:myId||'anon-'+uid(),ttlMs:5000});
-    if(r.acquired){const sn=await ref.get();const n=Math.max(sn.exists?+sn.data().n||0:0,maxLocal)+1;await ref.set({n});return n}
+    let r;try{r=await ref.acquire({holder:myId||'anon-'+uid(),ttlMs:5000})}catch(e){if(e&&e.code==='invalid_argument'){modoVisita();return maxLocal+1}throw e}
+    if(r.acquired){const sn=await ref.get();const n=Math.max(sn.exists?+sn.data().n||0:0,maxLocal)+1;try{await ref.set({n})}catch(e){if(e&&e.code==='invalid_argument'){modoVisita();return maxLocal+1}throw e}return n}
     await pausa(250+Math.random()*400);
   }
   throw {code:'unavailable'};
@@ -924,18 +934,21 @@ function modoLocal(){if(local)return;local=true;loadLocal();$('local').hidden=fa
 function aplicaTema(t){document.documentElement.classList.remove('t-a','t-b','t-c');if(t)document.documentElement.classList.add('t-'+t);$('tema').value=t||''}
 try{aplicaTema(localStorage.getItem('toners-tema')||'')}catch(e){}
 $('tema').addEventListener('change',()=>{const t=$('tema').value;aplicaTema(t);try{localStorage.setItem('toners-tema',t)}catch(e){}});
+$('visitaLimpa').addEventListener('click',()=>{OV={};saveOV();for(const c of COLS)S[c]={...(BASE[c]||{})};render();toast('Pronto: a demonstração voltou aos dados originais.')});
 render();
 (async()=>{
   try{db=window.claude&&await window.claude.use('db')}catch(e){db=null}
   if(!db){modoLocal();return}
   try{user=await window.claude.use('user')}catch(e){user=null}
   if(user){try{[dono,myId]=await Promise.all([user.isOwner(),user.id()])}catch(e){}}
+  if(user&&!dono){let ja=false;try{ja=Object.keys(JSON.parse(localStorage.getItem(OVK)||'{}')||{}).length>0}catch(e){}
+    try{if(ja||await user.can('data.write')===false)modoVisita()}catch(e){if(ja)modoVisita()}}
   render();
   let pend=new Set(COLS);
   const timer=setTimeout(()=>{if(pend.size)$('sync').textContent='Sem conexão com os dados ainda…'},10000);
   for(const c of COLS){
     db.collection(c).onSnapshot(snap=>{
-      const o={};for(const d of snap.docs)o[d.id]=d.data();S[c]=o;
+      const o={};for(const d of snap.docs)o[d.id]=d.data();BASE[c]=o;S[c]=visita?comOV(c,{...o}):o;
       if(!snap.metadata.fromCache)pend.delete(c);
       if(!pend.has('usuarios')&&!pend.has('pedidos'))usrOk=true;
       if(!pend.size){clearTimeout(timer);$('sync').textContent='Dados salvos ✓'}

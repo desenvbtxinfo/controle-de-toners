@@ -181,6 +181,22 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 
 .subnav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.subnav button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 16px;font:700 15px Figtree,sans-serif;cursor:pointer;min-height:44px}.subnav button[aria-selected=true]{background:var(--blue);color:#fff;border-color:var(--blue)}.t-c .subnav button[aria-selected=true]{background:#ffb400;color:#14161a;border-color:#ffb400}.panel.sub[hidden],nav button[hidden],.subnav button[hidden]{display:none!important}.perm{border-collapse:collapse;width:100%;max-width:640px}.perm th,.perm td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center}.perm th:first-child,.perm td:first-child{text-align:left}.perm input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--blue)}
 @media(prefers-reduced-motion:no-preference){.btn{transition:transform .1s}.btn:active{transform:scale(.98)}}
+/* celular: menu no lugar das abas e listas suspensas no lugar das subabas */
+.menu-btn,.subsel{display:none}
+@media(max-width:600px){
+html:not(.t-a) .menu-btn{display:flex;align-items:center;gap:10px;order:3;width:100%;margin:8px 0 10px;background:#ffffff26;color:#fff;border:0;border-radius:10px;min-height:44px;padding:8px 14px;font:700 16px Figtree,sans-serif;cursor:pointer;text-align:left}
+html.t-b .menu-btn{background:#e7eaf0;color:#14161a}
+html:not(.t-a) .menu-btn .ic{font-size:20px;line-height:1}
+html:not(.t-a) .menu-btn .seta{margin-left:auto;transition:transform .15s}
+html:not(.t-a) body.menu-aberto .menu-btn .seta{transform:rotate(180deg)}
+body.sem-acesso .menu-btn{display:none!important}
+html:not(.t-a) header nav{display:none;order:4;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:-4px 0 10px;padding:6px;border-radius:12px;background:var(--bg);box-shadow:0 8px 24px #00000033}
+html:not(.t-a) body.menu-aberto header nav{display:flex}
+html:not(.t-a) header nav button{flex:none!important;width:100%;text-align:left;border-radius:8px!important;padding:10px 14px!important;min-height:44px;font-size:16px!important;background:none!important;color:var(--ink)!important;box-shadow:none!important}
+html:not(.t-a) header nav button[aria-selected=true]{background:var(--blueSoft)!important;color:var(--blue)!important;font-weight:800}
+.subnav.tem-sel{display:none}
+.subsel{display:block;width:100%;margin:0 0 14px;font-weight:700}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -188,7 +204,8 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <div class="banner" id="demoBar">Demonstração com dados fictícios. Nada aqui afeta o sistema real.</div>
 <header><div class="wrap">
 <h1>Controle de Toners <small class="selo-demo" style="font-size:.5em;font-weight:600;background:var(--amber);color:#14161a;padding:2px 10px;border-radius:99px;vertical-align:middle">demonstração</small></h1><span id="sync">Carregando…</span><label class="tema"><span>Tema</span><select id="tema" aria-label="Tema"><option value="">Azul</option><option value="a">App</option><option value="b">Claro</option><option value="c">Escuro</option></select></label><label class="tema vercomo"><span>Ver como</span><select id="demoPapel" aria-label="Ver como"><option value="admin">Administrador</option><option value="notas">Administrativo</option><option value="saida">Técnico</option></select></label><span id="quem"></span>
-<nav role="tablist">
+<button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mainNav"><span class="ic" aria-hidden="true">☰</span><span id="menuAtual">Menu</span><span class="seta" aria-hidden="true">▾</span></button>
+<nav role="tablist" id="mainNav">
 <button role="tab" data-v="baixa" aria-selected="true">Troca de Toners</button>
 <button role="tab" data-v="entrada">Entrada Nota Fiscal</button>
 <button role="tab" data-v="estoque">Estoque</button>
@@ -478,6 +495,7 @@ function opts(sel,list,ph,val){
 }
 
 function render(){
+  queueMicrotask(syncSubs);
   const pp=papel(),cl=document.body.classList;
   const mudou=pp!==PAPEL;PAPEL=pp;
   cl.toggle('p-admin',pp==='admin');cl.toggle('p-saida',pp==='saida');cl.toggle('sem-acesso',!pp&&!!db&&usrOk);
@@ -929,6 +947,20 @@ $('fMod').addEventListener('submit',e=>{e.preventDefault();const nome=$('mNome')
 $('fImp').addEventListener('submit',e=>{e.preventDefault();const setor=$('iSetor').value.trim(),nome=$('iNome').value.trim(),serie=$('iSerie').value.trim(),modelo=$('iMod').value;if(!setor||!nome||!modelo)return;
   put('impressoras',editImp||uid(),{setor,nome,serie,modelo});toast(editImp?'Impressora salva':'Impressora adicionada');resetImp();$('iSetor').focus()});
 
+// celular: menu das abas e listas suspensas das subabas
+const SUBS=['cadNav','relNav'];
+for(const id of SUBS){const n=$(id),s=document.createElement('select');s.className='subsel';s.id=id+'Sel';s.setAttribute('aria-label','Escolha a seção');n.classList.add('tem-sel');n.before(s);
+  s.addEventListener('change',()=>{const b=[...n.querySelectorAll('button')].find(b=>(b.dataset.sub||b.dataset.rel)===s.value);if(b)b.click()})}
+function syncSubs(){for(const id of SUBS){const n=$(id),s=$(id+'Sel');if(!n||!s)continue;
+  const bs=[...n.querySelectorAll('button')].filter(b=>getComputedStyle(b).display!=='none');
+  const sig=bs.map(b=>(b.dataset.sub||b.dataset.rel)+'|'+b.textContent).join(';');
+  if(s.dataset.sig!==sig){s.dataset.sig=sig;s.innerHTML=bs.map(b=>`<option value="${esc(b.dataset.sub||b.dataset.rel)}">${esc(b.textContent)}</option>`).join('')}
+  const at=bs.find(b=>b.getAttribute('aria-selected')==='true');if(at&&document.activeElement!==s)s.value=at.dataset.sub||at.dataset.rel}
+  const a=document.querySelector('header nav button[aria-selected=true]');$('menuAtual').textContent=a?a.textContent:'Menu'}
+for(const id of SUBS)new MutationObserver(syncSubs).observe($(id),{subtree:true,attributes:true,attributeFilter:['aria-selected','hidden','class']});
+$('menuBtn').addEventListener('click',e=>{e.stopPropagation();const ab=document.body.classList.toggle('menu-aberto');$('menuBtn').setAttribute('aria-expanded',ab)});
+document.querySelector('header nav').addEventListener('click',()=>{setTimeout(syncSubs);document.body.classList.remove('menu-aberto');$('menuBtn').setAttribute('aria-expanded','false')});
+document.addEventListener('click',e=>{if(document.body.classList.contains('menu-aberto')&&!e.target.closest('header nav,#menuBtn')){document.body.classList.remove('menu-aberto');$('menuBtn').setAttribute('aria-expanded','false')}});
 // conexão
 function modoLocal(){if(local)return;local=true;loadLocal();$('local').hidden=false;$('sync').textContent='Modo local';render()}
 // tema (preferência de cada pessoa, salva neste aparelho)

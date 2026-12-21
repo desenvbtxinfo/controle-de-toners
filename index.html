@@ -131,6 +131,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 
 /* temas */
 .tema{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.sair{background:none;border:1px solid currentColor;color:inherit;border-radius:8px;min-height:34px;padding:2px 12px;font:600 13px Figtree,sans-serif;cursor:pointer}.sair[hidden]{display:none}
 .tema select{width:auto;margin:0;min-height:34px;padding:4px 8px;font-size:13px;border-radius:8px;border-width:1px}
 @media(max-width:600px){h1{flex:1 0 auto}#quem{order:1;width:auto;flex:1 1 55%}#sync{order:2}header nav{order:3}.selo-demo{display:none}.tema span{display:none}.tema select{min-height:30px;padding:2px 6px;font-size:12px}h1{white-space:nowrap}}
 /* A: app */
@@ -186,7 +187,7 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 </head>
 <body>
 <header><div class="wrap">
-<h1>Controle de Toners</h1><span id="sync">Carregando…</span><label class="tema"><span>Tema</span><select id="tema" aria-label="Tema"><option value="">Azul</option><option value="a">App</option><option value="b">Claro</option><option value="c">Escuro</option></select></label><span id="quem"></span>
+<h1>Controle de Toners</h1><span id="sync">Carregando…</span><label class="tema"><span>Tema</span><select id="tema" aria-label="Tema"><option value="">Azul</option><option value="a">App</option><option value="b">Claro</option><option value="c">Escuro</option></select></label><span id="quem"></span><button type="button" id="sair" class="sair" hidden>Sair</button>
 <nav role="tablist">
 <button role="tab" data-v="baixa" aria-selected="true">Troca de Toners</button>
 <button role="tab" data-v="entrada">Entrada Nota Fiscal</button>
@@ -200,8 +201,14 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <section id="v-acesso">
 <h2>Acesso ao Controle de Toners</h2>
 <div class="panel" style="max-width:560px">
+<form id="fLogin" autocomplete="off"><h3 style="margin-top:0">Entrar</h3>
+<label>Usuário<input id="lUser" autocomplete="username" required></label>
+<label>Senha<input id="lSenha" type="password" autocomplete="current-password" required></label>
+<button class="btn full" type="submit">Entrar</button></form>
+<div id="aConta" hidden style="margin-top:14px"><button type="button" class="btn full" id="aContaBtn"></button></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
 <div id="aPedir">
-<p style="margin-top:0">Você ainda não tem acesso. Digite seu nome e peça a liberação ao administrador.</p>
+<p style="margin-top:0">Técnico ou Administrativo ainda sem acesso? Digite seu nome e peça a liberação ao administrador.</p>
 <form id="fAcesso"><label>Seu nome<input id="aNome" placeholder="Ex.: Maria da Expedição" required></label>
 <button class="btn full" type="submit">Pedir acesso</button></form>
 </div>
@@ -350,6 +357,12 @@ input,select,textarea{min-height:44px;padding:8px 10px;margin-top:4px;border-wid
 <p class="hint" style="margin-top:0">Quem vai usar o sistema abre o link e pede acesso; o pedido aparece aqui. O que <b>Administrativo</b> e <b>Técnico</b> podem fazer você escolhe na aba <b>Permissões</b>. O <b>Administrador</b> (você) faz tudo, inclusive setores, toners, usuários, configurações e apagar registros.</p>
 <div id="uPend"></div>
 <ul class="list" id="uList"></ul>
+<form id="fLoginCfg" autocomplete="off" style="margin-top:18px"><h3>Login do administrador</h3>
+<p class="hint" style="margin-top:0">Usuário e senha da tela de entrada. O padrão é <b>admin</b> / <b>admin</b>: troque aqui.</p>
+<label>Usuário<input id="cfgUser" value="admin" required></label>
+<label>Nova senha<input id="cfgSenha" type="password" autocomplete="new-password" required></label>
+<label>Repita a nova senha<input id="cfgSenha2" type="password" autocomplete="new-password" required></label>
+<button class="btn" type="submit">Salvar login</button></form>
 </div>
 <div class="panel sub so-admin" data-sub="mail">
 <h3 style="margin-top:0">Avisos por e-mail</h3>
@@ -449,7 +462,12 @@ function toast(msg,undo){
 
 // cálculos
 const PAPEIS={notas:'Administrativo',saida:'Técnico'};
-function papel(){if(local||dono)return 'admin';const u=myId&&S.usuarios[myId];return u&&PAPEIS[u.papel]?u.papel:null}
+let semConta=false;
+// login da tela de entrada (vale até fechar a aba): 'admin' = usuário/senha do administrador; 'conta' = entrou com a própria conta liberada
+let entrou='';try{entrou=sessionStorage.getItem('toners-login')||''}catch(e){}
+function setEntrou(v){entrou=v;try{v?sessionStorage.setItem('toners-login',v):sessionStorage.removeItem('toners-login')}catch(e){}}
+function papelConta(){if(semConta)return null;if(local||dono)return 'admin';const u=myId&&S.usuarios[myId];return u&&PAPEIS[u.papel]?u.papel:null}
+function papel(){if(entrou==='admin')return 'admin';if(entrou==='conta')return papelConta();return null}
 const quem=id=>id&&S.usuarios[id]?.nome||'';
 const minPad=()=>{const v=S.config.geral?.minPadrao;return v==null?3:+v||0};
 const sets=()=>Object.entries(S.setores).map(([id,v])=>({id,...v})).sort((a,b)=>a.nome.localeCompare(b.nome,'pt'));
@@ -468,10 +486,14 @@ function opts(sel,list,ph,val){
 function render(){
   const pp=papel(),cl=document.body.classList;
   const mudou=pp!==PAPEL;PAPEL=pp;
-  cl.toggle('p-admin',pp==='admin');cl.toggle('p-saida',pp==='saida');cl.toggle('sem-acesso',!pp&&!!db&&usrOk);
+  cl.toggle('p-admin',pp==='admin');cl.toggle('p-saida',pp==='saida');cl.toggle('sem-acesso',!pp);$('sair').hidden=!pp;
   $('quem').textContent=pp==='admin'?'Administrador':pp?(quem(myId)+' · '+PAPEIS[pp]):'';
   if(pp&&!allowed(location.hash.slice(1)))show('baixa');
-  if(!pp&&db){$('aSemConta').hidden=!!myId;$('aPedir').hidden=!myId||!!S.pedidos[myId];$('aAguarda').hidden=!myId||!S.pedidos[myId]}
+  if(!pp){const pc=papelConta(),ok=!!db&&usrOk;
+    $('fLogin').hidden=semConta;
+    $('aConta').hidden=!pc;if(pc)$('aContaBtn').textContent='Entrar com minha conta ('+(pc==='admin'?'Administrador':(quem(myId)?quem(myId)+' · ':'')+PAPEIS[pc])+')';
+    $('aSemConta').hidden=!semConta;$('aPedir').hidden=!ok||!myId||!!pc||!!S.pedidos[myId];$('aAguarda').hidden=!ok||!myId||!!pc||!S.pedidos[myId]}
+  if(document.activeElement!==$('cfgUser'))$('cfgUser').value=S.config.login?.usuario||'admin';
   const M=mods(),I=imps(),MV=movs(),ST=sets();
   renderUsuarios();
   // técnicos com login (usuários com nível Técnico)
@@ -749,7 +771,19 @@ function renderUsuarios(){
   $('uList').innerHTML=U.map(([id,u])=>`<li><span class="t"><b>${esc(u.nome)}</b></span><span style="display:flex;gap:8px;align-items:center"><select data-up="${esc(id)}" style="margin:0;min-height:44px">${Object.entries(PAPEIS).map(([k,t])=>`<option value="${k}"${u.papel===k?' selected':''}>${t}</option>`).join('')}</select><button class="x" data-rem="${esc(id)}">Remover</button></span></li>`).join('')||(P.length?'':'<li class="empty">Ninguém liberado ainda. Quando alguém abrir o sistema, o pedido de acesso aparece aqui.</li>');
 }
 $('uList').addEventListener('change',e=>{const sel=e.target.closest('[data-up]');if(!sel)return;const id=sel.dataset.up,u=S.usuarios[id];if(!u)return;sel.blur();put('usuarios',id,{...u,papel:sel.value});toast(u.nome+' agora é '+PAPEIS[sel.value])});
-$('fAcesso').addEventListener('submit',e=>{e.preventDefault();const nome=$('aNome').value.trim();if(!nome||!myId)return;put('pedidos',myId,{nome,quando:Date.now()});});
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const LOGIN_PADRAO={usuario:'admin',hash:'8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'};
+$('fLogin').addEventListener('submit',async e=>{e.preventDefault();const L=S.config.login?.hash?S.config.login:LOGIN_PADRAO;
+  const u=$('lUser').value.trim().toLowerCase(),h=await sha($('lSenha').value);
+  if(u===String(L.usuario||'').toLowerCase()&&h===L.hash){setEntrou('admin');$('lSenha').value='';$('lUser').value='';render();show('baixa');toast('Bem-vindo, Administrador.')}
+  else{toast('Usuário ou senha incorretos.');$('lSenha').value='';$('lSenha').focus()}});
+$('aContaBtn').addEventListener('click',()=>{if(!papelConta())return;setEntrou('conta');render();show('baixa')});
+$('sair').addEventListener('click',()=>{setEntrou('');render()});
+$('fLoginCfg').addEventListener('submit',async e=>{e.preventDefault();const usuario=$('cfgUser').value.trim(),s1=$('cfgSenha').value,s2=$('cfgSenha2').value;
+  if(!usuario||!s1)return;if(s1!==s2){toast('As duas senhas não são iguais.');return}if(s1.length<6){toast('Use uma senha com pelo menos 6 caracteres.');return}
+  put('config','login',{usuario,hash:await sha(s1)});$('cfgSenha').value='';$('cfgSenha2').value='';toast('Login do administrador atualizado.')});
+$('fAcesso').addEventListener('submit',async e=>{e.preventDefault();const nome=$('aNome').value.trim();if(!nome||!myId)return;const o={nome,quando:Date.now()};
+  try{await db.doc('pedidos/'+myId).set(o);S.pedidos[myId]=o;render()}catch(err){toast(err&&err.code==='invalid_argument'?'Seu acesso ao link ainda não permite enviar o pedido. Peça ao administrador para convidar você pelo seu e-mail.':'Não foi possível enviar o pedido. Tente de novo.')}});
 
 // subabas de Cadastros
 function subCadastro(v){
@@ -925,7 +959,8 @@ $('tema').addEventListener('change',()=>{const t=$('tema').value;aplicaTema(t);t
 render();
 (async()=>{
   try{db=window.claude&&await window.claude.use('db')}catch(e){db=null}
-  if(!db){modoLocal();return}
+  // sem conta (ou fora do Claude): mostra a tela de acesso pedindo para entrar
+  if(!db){semConta=true;$('sync').textContent='';render();return}
   try{user=await window.claude.use('user')}catch(e){user=null}
   if(user){try{[dono,myId]=await Promise.all([user.isOwner(),user.id()])}catch(e){}}
   render();
